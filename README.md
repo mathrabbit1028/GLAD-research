@@ -25,13 +25,30 @@ two mixtures. Its classifier uses no ellipsoid geometry or sample rejection.
 The [three-seed MUTAG experiment](reports/prior_mixture_gin_experiment.md)
 finds strong synthetic-pilot separation but weak, variable transfer to real anomalies.
 
+The [prefix-conditional graph generation proposal](docs/gin_scale_controlled_anomaly_proposal.md)
+defines a background graph distribution restricted to the normal region of a
+single frozen GIN prefix. Run `scripts/run_prefix_conditional.py` with
+`configs/generation/prefix_conditional.yaml` for the normal-only generation
+experiment, or `scripts/sample_prefix_graphs.py` to generate from an existing
+prefix checkpoint without training. Continuous TU attributes are used, and every
+retained graph must have a combined earlier-head score `1 - product(1 - s_j)`
+at most 0.5, with the same threshold at every depth. Fixed-time MCMC states include
+rejections; movement, duplicates, independent rejection and mixing diagnostics
+are recorded separately. The previous depth-diffusion implementation is retired.
+The [initial generation experiment report](reports/prefix_conditional_20261212/results.md)
+includes ENZYMES/BZR runs, a fixed-prefix sampler comparison, saved-data checks
+and commands to generate new graphs from the completed checkpoints. Those older
+runs used a per-head intersection; their saved gate is preserved when reloaded.
+The [composite-score experiment](reports/prefix_composite_20261212/results.md)
+records the fixed 0.5 gate, retraining, export checks and matched test comparison.
+
 MUSE is independently implemented and UniFORM is an experimental paper-based
 adaptation with unverified fidelity. Configuring a baseline does not establish
 reproduction of its published scores. [Method notes](docs/methods.md) and
 [source metadata](reports/methods.json) record these distinctions.
 
-**Tests, terminal UI execution, training and evaluation remain deferred at the
-user's request. This interface has not been runtime validated.**
+**The terminal UI's full interactive workflow has not been runtime validated.
+Model-specific test and experiment results are documented separately.**
 
 ## 1. Install and open the terminal UI
 

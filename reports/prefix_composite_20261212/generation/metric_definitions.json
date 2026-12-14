@@ -1,0 +1,15 @@
+{
+  "depth": "Stage n generates using frozen heads 0..n-1; external coverage is measured after adding head n.",
+  "normal_gate": "Uses the saved composite-score gate for new runs; historical runs without gate metadata use the per-head intersection.",
+  "independent_restart": "Fresh MCMC chains (or IID Q draws at n=0), distinct from the background used to fit the current head.",
+  "mcmc_changed_fraction": "Number of accepted graph-changing proposals divided by all proposals, including burn-in.",
+  "rejection_acceptance_fraction": "Independent Q draws passing the prefix divided by the fixed independent proposal budget.",
+  "refresh_accepted_per_chain": "Accepted whole-graph Q refreshes across the full run divided by chain count; not distinct chains visited.",
+  "node_count_transitions_per_chain": "Total accepted node-count changes across the full run divided by chain count.",
+  "scalar_ess_fraction": "ESS per chain and scalar divided by T=thin*ceil(draws/chains), the number of post-burn transition states; median/min over defined entries only.",
+  "scalar_ess_undefined_fraction": "Fraction of scalar-chain series with undefined ESS (constant or fewer than four observations). Undefined is never treated as good mixing.",
+  "unique_fraction": "Unique hashes divided by retained states; no deduplication is applied to actual samples.",
+  "depth_zero": "IID Q sampling without prefix constraints; MCMC movement and ESS metrics are not applicable, represented as blank CSV fields.",
+  "partial_runs": "Only completed stage result snapshots are summarized. Missing stages are not represented by zeros.",
+  "inference_limit": "No significance tests, confidence intervals, or claims of global MCMC convergence are produced."
+}

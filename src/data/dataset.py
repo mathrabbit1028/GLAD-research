@@ -60,10 +60,14 @@ class GraphFeatures(torch.utils.data.Dataset):
     """Preserve TU features; give featureless graphs a fixed, label-free encoding."""
 
     def __init__(self, dataset, policy="tu_or_degree"):
-        if policy not in {"tu_or_degree", "tu"}:
+        if policy not in {"tu_or_degree", "tu", "tu_attributes"}:
             raise ValueError(f"Unknown feature policy: {policy}")
         self.dataset, self.policy = dataset, policy
         self.num_features = dataset.num_features or (2 if policy == "tu_or_degree" else 0)
+        if policy == "tu_attributes":
+            self.num_features = int(getattr(dataset, "num_node_attributes", 0))
+            if not self.num_features:
+                raise ValueError("feature_policy=tu_attributes requires genuine TU node attributes")
         if not self.num_features:
             raise ValueError("Featureless dataset requires feature_policy=tu_or_degree")
 
@@ -72,6 +76,10 @@ class GraphFeatures(torch.utils.data.Dataset):
 
     def __getitem__(self, index):
         graph = self.dataset[index].clone()
+        if self.policy == "tu_attributes":
+            # PyG TU stores real node attributes before the one-hot node-label suffix.
+            graph.x = graph.x[:, :self.num_features].float()
+            return graph
         if graph.x is None or graph.x.size(-1) == 0:
             deg = degree(graph.edge_index[0], graph.num_nodes, dtype=torch.float32)
             graph.x = torch.stack([torch.ones_like(deg), torch.log1p(deg)], dim=1)

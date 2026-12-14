@@ -1,0 +1,1327 @@
+{
+  "audit_type": "CPU exhaustive composite-prefix saved-graph and checkpoint audit",
+  "required_runs": 4,
+  "expected_gate": {
+    "mode": "composite",
+    "threshold": 0.5
+  },
+  "note": "Saved standardized and raw graphs are checked separately after applying the saved normalizer. Models are evaluated on CPU; all equality comparisons of checkpoint tensors are bitwise. Boundary-pass validation does not establish distributional mixing.",
+  "runs": [
+    {
+      "run": "outputs/prefix_conditional/bzr_composite_20261212/seed_0",
+      "status": "completed",
+      "baseline": "outputs/prefix_conditional/bzr_nodes_20261212/seed_0",
+      "stages": [
+        {
+          "depth": 0,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 0,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 1,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 2.384185791015625e-07,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            },
+            "rejection": {
+              "samples": 1024,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            }
+          },
+          "baseline_model_state_exact": true
+        },
+        {
+          "depth": 1,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 1,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 2,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 2.384185791015625e-07,
+              "max_raw_roundtrip_head_score_error": 2.384185791015625e-07,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 2.384185791015625e-07,
+              "max_raw_roundtrip_head_score_error": 4.6193599700927734e-07,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            },
+            "rejection": {
+              "samples": 2,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 2.384185791015625e-07,
+              "max_raw_roundtrip_head_score_error": 8.940696716308594e-08,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            }
+          },
+          "baseline_model_state_exact": true
+        },
+        {
+          "depth": 2,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 2,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 3,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 2.384185791015625e-07,
+              "max_raw_roundtrip_head_score_error": 5.066394805908203e-07,
+              "max_previous_head_score_change": 0.0
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 2.384185791015625e-07,
+              "max_raw_roundtrip_head_score_error": 5.066394805908203e-07,
+              "max_previous_head_score_change": 0.0
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0
+            }
+          }
+        },
+        {
+          "depth": 3,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 3,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 4,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 2.384185791015625e-07,
+              "max_raw_roundtrip_head_score_error": 5.066394805908203e-07,
+              "max_previous_head_score_change": 0.0
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 2.384185791015625e-07,
+              "max_raw_roundtrip_head_score_error": 5.066394805908203e-07,
+              "max_previous_head_score_change": 0.0
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0
+            }
+          }
+        },
+        {
+          "depth": 4,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 4,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 5,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 2.384185791015625e-07,
+              "max_raw_roundtrip_head_score_error": 9.238719940185547e-07,
+              "max_previous_head_score_change": 0.0
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 2.384185791015625e-07,
+              "max_raw_roundtrip_head_score_error": 4.76837158203125e-07,
+              "max_previous_head_score_change": 0.0
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0
+            }
+          }
+        },
+        {
+          "depth": 5,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 5,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 6,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 2.384185791015625e-07,
+              "max_raw_roundtrip_head_score_error": 1.043081283569336e-06,
+              "max_previous_head_score_change": 0.0
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 2.384185791015625e-07,
+              "max_raw_roundtrip_head_score_error": 1.1920928955078125e-06,
+              "max_previous_head_score_change": 0.0
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0
+            }
+          }
+        }
+      ],
+      "baseline_checks": {
+        "split_identical": true,
+        "initial_model_config_identical": true,
+        "initial_model_state_identical": true,
+        "initial_base_identical": true,
+        "initial_normalization_identical": true,
+        "initial_seed_graphs_identical": true,
+        "initial_seed_graph_ids_identical": true,
+        "config_except_gate_and_version_identical": true
+      }
+    },
+    {
+      "run": "outputs/prefix_conditional/enzymes_composite_20261212/seed_0",
+      "status": "completed",
+      "baseline": "outputs/prefix_conditional/enzymes_nodes_20261212/seed_0",
+      "stages": [
+        {
+          "depth": 0,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 0,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 1,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 7.152557373046875e-07,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 7.152557373046875e-07,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            },
+            "rejection": {
+              "samples": 1024,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 7.152557373046875e-07,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            }
+          },
+          "baseline_model_state_exact": true
+        },
+        {
+          "depth": 1,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 1,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 2,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 7.152557373046875e-07,
+              "max_raw_roundtrip_head_score_error": 4.76837158203125e-07,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 7.152557373046875e-07,
+              "max_raw_roundtrip_head_score_error": 3.8743019104003906e-07,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            },
+            "rejection": {
+              "samples": 1,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 2.384185791015625e-07,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            }
+          },
+          "baseline_model_state_exact": true
+        },
+        {
+          "depth": 2,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 2,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 3,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 8.046627044677734e-07,
+              "max_previous_head_score_change": 0.0
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 7.152557373046875e-07,
+              "max_raw_roundtrip_head_score_error": 8.046627044677734e-07,
+              "max_previous_head_score_change": 0.0
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0
+            }
+          }
+        },
+        {
+          "depth": 3,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 3,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 4,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 7.152557373046875e-07,
+              "max_raw_roundtrip_head_score_error": 1.6093254089355469e-06,
+              "max_previous_head_score_change": 0.0
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 9.5367431640625e-07,
+              "max_previous_head_score_change": 0.0
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0
+            }
+          }
+        },
+        {
+          "depth": 4,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 4,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 5,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 7.152557373046875e-07,
+              "max_raw_roundtrip_head_score_error": 1.7285346984863281e-06,
+              "max_previous_head_score_change": 0.0
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 9.238719940185547e-07,
+              "max_previous_head_score_change": 0.0
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0
+            }
+          }
+        },
+        {
+          "depth": 5,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 5,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 6,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 1.519918441772461e-06,
+              "max_previous_head_score_change": 0.0
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 1.4230608940124512e-06,
+              "max_previous_head_score_change": 0.0
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0
+            }
+          }
+        }
+      ],
+      "baseline_checks": {
+        "split_identical": true,
+        "initial_model_config_identical": true,
+        "initial_model_state_identical": true,
+        "initial_base_identical": true,
+        "initial_normalization_identical": true,
+        "initial_seed_graphs_identical": true,
+        "initial_seed_graph_ids_identical": true,
+        "config_except_gate_and_version_identical": true
+      }
+    },
+    {
+      "run": "outputs/prefix_conditional/enzymes_composite_20261212/seed_1",
+      "status": "completed",
+      "baseline": "outputs/prefix_conditional/enzymes_nodes_20261212/seed_1",
+      "stages": [
+        {
+          "depth": 0,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 0,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 1,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 9.5367431640625e-07,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 9.5367431640625e-07,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            },
+            "rejection": {
+              "samples": 1024,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 9.5367431640625e-07,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            }
+          },
+          "baseline_model_state_exact": true
+        },
+        {
+          "depth": 1,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 1,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 2,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 7.152557373046875e-07,
+              "max_raw_roundtrip_head_score_error": 3.5762786865234375e-07,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 9.5367431640625e-07,
+              "max_raw_roundtrip_head_score_error": 2.980232238769531e-07,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            }
+          },
+          "baseline_model_state_exact": true
+        },
+        {
+          "depth": 2,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 2,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 3,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 5.364418029785156e-07,
+              "max_previous_head_score_change": 0.0
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 4.76837158203125e-07,
+              "max_previous_head_score_change": 0.0
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0
+            }
+          }
+        },
+        {
+          "depth": 3,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 3,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 4,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 1.7881393432617188e-06,
+              "max_previous_head_score_change": 0.0
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 7.152557373046875e-07,
+              "max_raw_roundtrip_head_score_error": 1.1026859283447266e-06,
+              "max_previous_head_score_change": 0.0
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0
+            }
+          }
+        },
+        {
+          "depth": 4,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 4,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 5,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 9.5367431640625e-07,
+              "max_raw_roundtrip_head_score_error": 1.817941665649414e-06,
+              "max_previous_head_score_change": 0.0
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 4.410743713378906e-06,
+              "max_previous_head_score_change": 0.0
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0
+            }
+          }
+        },
+        {
+          "depth": 5,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 5,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 6,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 7.152557373046875e-07,
+              "max_raw_roundtrip_head_score_error": 6.51925802230835e-06,
+              "max_previous_head_score_change": 0.0
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 3.993511199951172e-06,
+              "max_previous_head_score_change": 0.0
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0
+            }
+          }
+        }
+      ],
+      "baseline_checks": {
+        "split_identical": true,
+        "initial_model_config_identical": true,
+        "initial_model_state_identical": true,
+        "initial_base_identical": true,
+        "initial_normalization_identical": true,
+        "initial_seed_graphs_identical": true,
+        "initial_seed_graph_ids_identical": true,
+        "config_except_gate_and_version_identical": true
+      }
+    },
+    {
+      "run": "outputs/prefix_conditional/enzymes_composite_20261212/seed_2",
+      "status": "completed",
+      "baseline": "outputs/prefix_conditional/enzymes_nodes_20261212/seed_2",
+      "stages": [
+        {
+          "depth": 0,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 0,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 1,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 7.152557373046875e-07,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 7.152557373046875e-07,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            },
+            "rejection": {
+              "samples": 1024,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 7.152557373046875e-07,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            }
+          },
+          "baseline_model_state_exact": true
+        },
+        {
+          "depth": 1,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 1,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 2,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 5.662441253662109e-07,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 7.152557373046875e-07,
+              "max_raw_roundtrip_head_score_error": 4.470348358154297e-07,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0,
+              "baseline_standardized_samples_exact": true
+            }
+          },
+          "baseline_model_state_exact": true
+        },
+        {
+          "depth": 2,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 2,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 3,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 8.046627044677734e-07,
+              "max_previous_head_score_change": 0.0
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 6.854534149169922e-07,
+              "max_previous_head_score_change": 0.0
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0
+            }
+          }
+        },
+        {
+          "depth": 3,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 3,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 4,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 6.407499313354492e-07,
+              "max_previous_head_score_change": 0.0
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 1.1622905731201172e-06,
+              "max_previous_head_score_change": 0.0
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0
+            }
+          }
+        },
+        {
+          "depth": 4,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 4,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 5,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 2.5331974029541016e-06,
+              "max_previous_head_score_change": 0.0
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 9.313225746154785e-07,
+              "max_previous_head_score_change": 0.0
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0
+            }
+          }
+        },
+        {
+          "depth": 5,
+          "checkpoint_metadata_valid": true,
+          "generation_gate": {
+            "depth": 5,
+            "mode": "composite",
+            "threshold": 0.5
+          },
+          "post_training_gate_uses_depth": 6,
+          "frozen_parameters_and_offsets_exact": true,
+          "adjacent_checkpoints_exact": true,
+          "streams": {
+            "training": {
+              "samples": 256,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 3.203749656677246e-06,
+              "max_previous_head_score_change": 0.0
+            },
+            "evaluation": {
+              "samples": 128,
+              "final_states": 16,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 4.76837158203125e-07,
+              "max_raw_roundtrip_head_score_error": 1.2814998626708984e-06,
+              "max_previous_head_score_change": 0.0
+            },
+            "rejection": {
+              "samples": 0,
+              "final_states": 0,
+              "standardized_all_pass": true,
+              "raw_renormalized_all_pass": true,
+              "post_training_all_pass": true,
+              "final_states_all_pass": true,
+              "raw_boundary_flips": 0,
+              "max_raw_roundtrip_feature_error": 0.0,
+              "max_raw_roundtrip_head_score_error": 0.0,
+              "max_previous_head_score_change": 0.0
+            }
+          }
+        }
+      ],
+      "baseline_checks": {
+        "split_identical": true,
+        "initial_model_config_identical": true,
+        "initial_model_state_identical": true,
+        "initial_base_identical": true,
+        "initial_normalization_identical": true,
+        "initial_seed_graphs_identical": true,
+        "initial_seed_graph_ids_identical": true,
+        "config_except_gate_and_version_identical": true
+      }
+    }
+  ],
+  "totals": {
+    "runs": 4,
+    "stages": 24,
+    "checkpoints": 48,
+    "samples": 13315,
+    "final_states": 640,
+    "training_samples": 6144,
+    "evaluation_samples": 3072,
+    "rejection_samples": 4099,
+    "raw_boundary_flips": 0,
+    "max_raw_roundtrip_feature_error": 9.5367431640625e-07,
+    "max_raw_roundtrip_head_score_error": 6.51925802230835e-06,
+    "max_previous_head_score_change": 0.0
+  },
+  "complete": true,
+  "elapsed_seconds": 21.958350769011304
+}

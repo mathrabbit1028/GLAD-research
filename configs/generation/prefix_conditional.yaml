@@ -1,0 +1,40 @@
+version: 2
+gate:
+  mode: composite
+  threshold: 0.5
+dataset:
+  data_root: data/TU
+  feature_policy: tu_attributes
+  normal_label: majority
+  normal_train_fraction: 0.8
+  normal_validation_fraction: 0.1
+  internal_calibration_fraction: 0.2
+  max_nodes: 256
+model:
+  hidden_dim: 32
+  layers: 5
+training:
+  epochs: 40
+  learning_rate: 0.001
+  batch_size: 16
+  calibration_quantile: 0.95
+base:
+  attribute_scale: 1.5
+  covariance_shrinkage: 0.05
+  covariance_floor: 0.0001
+sampler:
+  chains: 16
+  burn_in: 256
+  thin: 8
+  draws: 256
+  rho: 0.2
+  edge_block: 4
+  pcn_weight: 0.4
+  edge_weight: 0.2
+  swap_weight: 0.2
+  refresh_weight: 0.05
+  node_weight: 0.15
+evaluation:
+  rejection_proposals: 1024
+  independent_draws: 128
+  batch_size: 32
