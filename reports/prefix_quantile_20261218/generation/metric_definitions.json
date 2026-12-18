@@ -1,6 +1,11 @@
 {
   "depth": "Stage n generates using frozen heads 0..n-1; external coverage is measured after adding head n.",
-  "normal_gate": "Uses the saved composite-score gate for new runs; historical runs without gate metadata use the per-head intersection.",
+  "gate_mode": "Composite compares the combined score to one threshold. Historical runs without gate metadata use the per-head intersection.",
+  "gate_quantile": "Requested quantile for the composite threshold. Blank for fixed thresholds.",
+  "generation_gate_threshold": "Saved threshold used to generate the current stage's graphs. Blank for unconditional stage 0.",
+  "next_gate_threshold": "Saved threshold for heads 0..n after fitting stage n. Stage n+1 uses this value for generation.",
+  "fit_prefix_pass_fraction_after_current_head": "Fraction of fit normals passing the threshold for heads 0..n.",
+  "calibration_prefix_pass_fraction_after_current_head": "Fraction of calibration normals passing the threshold for heads 0..n.",
   "independent_restart": "Fresh MCMC chains (or IID Q draws at n=0), distinct from the background used to fit the current head.",
   "mcmc_changed_fraction": "Number of accepted graph-changing proposals divided by all proposals, including burn-in.",
   "rejection_acceptance_fraction": "Independent Q draws passing the prefix divided by the fixed independent proposal budget.",

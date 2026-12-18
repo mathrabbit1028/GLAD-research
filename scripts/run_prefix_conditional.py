@@ -45,7 +45,7 @@ def main():
             if value < (0 if key == 'burn_in' else 1):
                 parser.error(f'Invalid {key}')
             config[section][key] = value
-    device = require_cuda(args.device)
+    device = torch.device("cpu") if args.device == "cpu" else require_cuda(args.device)
     args.output.mkdir(parents=True, exist_ok=True)
     completed = []
     for seed in args.seeds:

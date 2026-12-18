@@ -1,7 +1,7 @@
-version: 2
+version: 3
 gate:
   mode: composite
-  threshold: 0.5
+  quantile: 0.95
 dataset:
   data_root: data/TU
   feature_policy: tu_attributes
@@ -13,6 +13,7 @@ dataset:
 model:
   hidden_dim: 32
   layers: 5
+  score_dtype: float64
 training:
   epochs: 40
   learning_rate: 0.001

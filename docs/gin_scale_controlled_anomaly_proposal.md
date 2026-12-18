@@ -1,38 +1,41 @@
-# 고정된 GIN의 정상 영역에서 그래프를 뽑는 조건부 생성
+# 정상 그래프의 합성 점수 95백분위수로 다음 깊이의 GIN 대조군 생성하기
 
-작성일: 2026년 12월 12일
+수정일 2026년 12월 18일
 
-## 1. 이번에 풀 문제
+## 1. 연구 질문
 
-이번 연구의 대상은 **앞쪽 GIN head들의 합성 anomaly score가 0.5 이하인 그래프 집합에서 대조용 그래프를 확률적으로 뽑는 것**이다. 입력은 정상 그래프들의 연속 정점 속성 $X$와 이진 인접행렬 $A$다. 이전의 diffusion, 별도 검사기 ensemble, anchor와의 거리 구간, novelty 조건은 이번 방법에 사용하지 않는다.
+정점 속성만으로 정상처럼 보이는 그래프를 간선까지 관찰하면 구분할 수 있을까? 깊이 $d$까지 학습한 GIN이 정상으로 받아들이는 그래프를 뽑아 깊이 $d+1$의 대조군으로 쓴다. 같은 절차를 반복해 각 층이 이전 표현에서 구분하기 어려웠던 그래프를 추가로 구분하는지 측정한다. 입력은 연속 정점 속성 $X$와 이진 인접행렬 $A$다.
 
-정점과 속성만 보는 $h^0$의 경계를 먼저 학습하고 고정한다. $h^1$을 학습할 때는 $h^0$에서 정상으로 판정되는 그래프들을 대조군으로 사용한다. 같은 절차를 반복하면 깊은 층은 앞쪽 경계를 통과한 입력을 상대한다.
+**경계는 각 깊이에서 정상 학습 데이터의 합성 점수 분포로 정한다.** 학습용 정상을 fit 집합과 보정 집합 $D_{\mathrm{cal}}$로 나눈다. fit 집합으로 GIN과 기준 분포를 학습하고, 보정 집합으로 head별 logit과 다음 대조군의 경계를 정한다. 외부 validation과 test, 실제 이상 그래프, 생성 그래프는 경계 추정에서 제외한다.
 
-생성 모듈에는 **고정된 prefix 판정 함수**만 전달한다. 실험용 GIN은 그러한 함수를 만들고 생성 결과를 검증하기 위한 최소한의 장치다. 새로운 benchmark adapter나 별도의 teacher는 만들지 않는다.
+## 2. 다음 깊이의 대조 그래프를 고르는 규칙
 
-## 2. 집합과 확률분포를 먼저 정의한다
-
-5개의 메시지 전달 층을 사용하므로 입력 표현을 포함해 $h^0,\ldots,h^5$, 여섯 head가 있다. 깊이 $j$의 anomaly score를 $s_j(G)$라 하면, 깊이 $n$을 학습할 때 앞쪽 점수와 정상 영역은
+다섯 번의 메시지 전달과 입력 표현에 각각 head를 두어 깊이 $0,\ldots,5$에서 점수 $s_j(G)$를 얻는다. 깊이 $d$의 학습과 logit 보정을 마치면 다음 값을 한 번 계산하고 고정한다.
 
 $$
-S_{<n}(G)=1-\prod_{j=0}^{n-1}(1-s_j(G)),\qquad
-\mathcal C_{n-1}=\{G:S_{<n}(G)\leq 0.5\}
+S_d(G)=1-\prod_{j=0}^{d}(1-s_j(G)),\qquad
+\tau_d=\operatorname{Quantile}_{0.95}\{S_d(H):H\in D_{\mathrm{cal}}\}.
 $$
 
-이다. **사용자가 선택한 합성 점수 경계는 모든 깊이에서 0.5로 고정한다.** $n=0$에서는 조건이 없다. 기존 head별 logit 보정은 유지하고 생성 중에는 가중치와 함께 고정한다. 합성 점수의 경계를 정상 분위수에 맞춰 다시 옮기지는 않는다.
+깊이 0의 대조군은 기준 분포 $Q$에서 직접 뽑는다. 이후 깊이 $d+1$의 후보 $G$는 **$S_d(G)\leq\tau_d$일 때만 통과**한다. 경계에 걸친 값도 포함한다. 예를 들어 $s_0=s_1=0.4$이면 $S_1=0.64$이므로 $\tau_1=0.70$인 경우 깊이 2의 대조군으로 쓸 수 있다. 학습할 $s_2$는 판정에 관여하지 않는다.
 
-개별 head가 각각 0.5 이하인 조건과는 다르다. 예를 들어 $s_0=s_1=0.4$이면 합성 점수는 0.64이므로 탈락한다. 새 점수를 추가할수록 합성 점수는 감소하지 않으므로, 같은 경계 0.5에서 정상 영역은 깊어질수록 포함 관계로 줄어든다. 고정 경계에서 시작 가능한 정상 그래프가 없어지면 중단하며 경계를 자동으로 완화하지 않는다.
+**최댓값 대신 95백분위수를 택한 이유**는 한 그래프의 점수가 1에 도달하면 최댓값 기준으로는 모든 후보가 통과하기 때문이다. 합성 점수는 깊어질수록 증가하거나 유지되므로 이런 포화가 생길 수 있다. 95백분위수는 극단값의 영향을 줄이면서 보정 정상의 대부분을 남긴다. 다만 보정 표본 수가 적으면 최댓값의 영향이 남고, 상위 점수가 여러 개 포화되면 분위수도 1이 될 수 있다. 각 깊이의 경계와 실제 통과율을 함께 보고한다.
 
-연속 속성과 가변 정점 수를 가진 모든 그래프에 대해 아무 조건 없이 “균등하게 랜덤”이라는 분포를 정의할 수는 없다. 먼저 정규화 가능한 기준 분포 $Q$를 정하고, 원하는 분포를
+정렬된 $m$개 점수의 0부터 시작하는 위치 $0.95(m-1)$에서 인접한 두 값을 선형 보간한다. 예를 들어 ENZYMES의 보정 정상 16개에서는 15번째 값에 75%, 16번째 값에 25%의 가중치를 준다. 동점이 없으면 15/16이 통과한다. 이 규칙이 미관측 정상의 통과율 95%를 보장하지는 않는다.
+
+점수가 1에 가까워지면 반올림으로 경계와 후보 점수가 모두 1이 될 수 있다. 이를 줄이기 위해 학습과 logit 보정은 기존 float32로 유지하고, sigmoid 직전부터 합성 점수와 분위수 계산까지 float64를 쓴다. 생성, 저장 표본 재검사, test 평가에 같은 정밀도를 적용한다.
+
+같은 보정 집합에서 $S_d$가 증가하면 $\tau_d$도 감소하지 않는다. 따라서 허용 영역 $\mathcal C_d=\{G:S_d(G)\leq\tau_d\}$ 사이에는 포함 관계가 보장되지 않는다. **가장 최근의 합성 점수와 그 경계만 검사한다.** 이전 경계들을 모두 다시 적용하거나 이전 단계를 통과한 정상으로 보정 집합을 좁히지 않는다.
+
+연속 속성과 가변 정점 수를 다루기 위해 정규화 가능한 기준 분포 $Q$를 정하고 다음 분포를 목표로 한다.
 
 $$
-\pi_n(G)=Q(G\mid G\in\mathcal C_{n-1})
-=Q(G)\mathbf1_{\mathcal C_{n-1}}(G)/Z_n
+\pi_0=Q,\qquad
+\pi_{d+1}(G)=Q(G\mid G\in\mathcal C_d)
+=Q(G)\mathbf1_{\mathcal C_d}(G)/Z_{d+1}.
 $$
 
-으로 명시한다. **현재 head $s_n$은 생성 조건에 들어가지 않는다.** $s_n$을 높이도록 그래프를 최적화하거나 새로운 novelty 조건으로 거르지 않는다. 뽑은 그래프를 정상 데이터와 대조해 $s_n$을 학습한다.
-
-이 집합에는 실제 정상 그래프도 포함된다. 따라서 생성 표본은 “인증된 이상”이 아니라 **조건부 대조 표본**이다. 정상과 대조 분포의 겹침은 이 방식의 일부이며 완벽한 분리를 요구하지 않는다.
+이 집합에 실제 정상 그래프도 들어갈 수 있다. 출력은 **조건부 대조 표본**으로 취급한다. 별도 teacher나 novelty 조건은 사용하지 않는다.
 
 ## 3. 기준 그래프 분포
 
@@ -41,7 +44,7 @@ $$
 | 변수 | 기준 분포 | 정상 학습 데이터로 정하는 값 |
 |---|---|---|
 | 정점 수 $N$ | 유한 정수 구간의 균등분포 | 최소 정점 수의 절반부터 최대의 1.5배까지, 설정의 최대 크기로 제한 |
-| 정점 속성 $x_v$ | 정점별 독립 다변량 Gaussian | 그래프별 동일 가중치의 전역 표준화와 공분산; 공분산 수축 및 기본 표준편차 배율 1.5 |
+| 정점 속성 $x_v$ | 정점별 독립 다변량 Gaussian | 그래프별 동일 가중치의 전역 표준화와 공분산 수축, 기본 표준편차 배율 1.5 |
 | 간선 $A_{uv}$, $u<v$ | 독립 Bernoulli($p$) | 정상 그래프 밀도의 평균 |
 
 속성 차원 사이의 상관관계는 공분산으로 반영하지만 정점 사이 의존성과 복잡한 구조는 기준 분포가 학습하지 않는다. head가 통과시킨 영역으로 제한하는 것이 조건부 생성의 역할이다. 이 단순한 기준 분포가 쓸모 있는 대조군을 제공하는지는 실험으로 확인한다.
@@ -52,7 +55,7 @@ $A$는 대칭 이진 행렬이고 대각선은 0이다. 속성은 연속값 그�
 
 ### 독립 rejection을 기준선으로 둔다
 
-$G\sim Q$를 뽑고 prefix를 통과한 것만 받으면 조건부 분포의 독립 표본을 얻는다. 다만 깊어질수록 통과 확률 $Z_n$이 작아져 비용이 커질 수 있다. 이 방법은 MCMC와 비교할 기준선으로 구현하고 제안 횟수와 실제 통과 수를 기록한다.
+$G\sim Q$를 뽑고 prefix를 통과한 것만 받으면 조건부 분포의 독립 표본을 얻는다. 다만 깊이에 따라 통과 확률 $Z_n$이 작아져 비용이 커질 수 있다. 이 방법은 MCMC와 비교할 기준선으로 구현하고 제안 횟수와 실제 통과 수를 기록한다.
 
 ### 유효한 시작점에서 다섯 종류의 이동을 섞는다
 
@@ -64,9 +67,9 @@ MCMC는 정상 학습 그래프 중 prefix를 실제로 통과한 그래프들�
 4. **전체 재추출:** 낮은 고정 확률로 $Q$에서 그래프 전체를 다시 뽑는다. 정점 수 변경과 떨어진 정상 영역 사이의 이동을 허용한다.
 5. **정점 추가·삭제:** 각각 확률 1/2로 정점 하나를 추가하거나 삭제한다. 추가 위치와 삭제 위치는 균등하게 고르고, 새 속성과 연결 간선은 $Q$의 Gaussian·Bernoulli 성분에서 뽑는다. 정점 수 범위를 벗어나는 방향이면 그 자리에 머문다. 범위 끝에서도 방향 확률을 바꾸지 않는다.
 
-정점 추가·삭제에서는 역방향의 위치 선택 확률이 동일하고 새 속성·간선의 밀도가 $Q$ 비율과 상쇄된다. 정점 수의 기준 분포가 균등하므로 이 이동 역시 $Q$에 대해 가역적이다. 작은 이산 대체 공간의 모든 상태와 실제 코드의 랜덤 분기를 열거해 이 성질을 검증한다. 첫 실험에서 전체 재추출만으로는 정점 수가 거의 바뀌지 않는 현상을 확인해 이 이동을 추가했으며, 목표 분포와 정상 판정 조건은 유지했다.
+정점 추가·삭제에서는 역방향의 위치 선택 확률이 동일하고 새 속성·간선의 밀도가 $Q$ 비율과 상쇄된다. 정점 수의 기준 분포가 균등하므로 이 이동 역시 $Q$에 대해 가역적이다. 작은 이산 대체 공간의 모든 상태와 실제 코드의 랜덤 분기를 열거해 이 성질을 검증한다. 이 이동은 전체 재추출이 거의 통과하지 않아도 정점 수를 바꿀 기회를 준다.
 
-최종 기본 이동 확률은 속성 0.40, 간선 재추출 0.20, 간선 교환 0.20, 전체 재추출 0.05, 정점 추가·삭제 0.15다. 정점 이동이 없는 최초 설정도 `prefix_conditional_global_refresh.yaml`로 남겨 비교할 수 있게 한다.
+최종 기본 이동 확률은 속성 0.40, 간선 재추출 0.20, 간선 교환 0.20, 전체 재추출 0.05, 정점 추가·삭제 0.15다. 정점 추가·삭제가 없는 이동 조합과 비교할 때는 고정 checkpoint에 `--sampler-config configs/generation/prefix_conditional_global_refresh.yaml`을 적용해 sampler 항목만 바꾼다.
 
 각 제안은 $Q$에 대해 가역적이다. 제안이 prefix를 통과하면 이동하고 실패하면 현재 상태에 머문다. $Q(G)K(G,G')=Q(G')K(G',G)$이므로 제한된 분포에서는
 
@@ -95,19 +98,11 @@ GIN은 연속 속성을 입력 MLP로 바꾼 뒤 다섯 번의 sum aggregation�
 2. 고정 prefix만 사용해 $\pi_n$의 대조 표본을 생성한다. 깊이 0은 $Q$에서 직접 뽑는다.
 3. 정상에는 score를 낮추고 대조군에는 높이는 binary cross-entropy를 적용한다. 두 집단의 전체 가중치는 같다.
 4. 현재 GIN 층과 현재 head만 최적화한다. 깊이 0은 입력 MLP와 head 0만 학습한다.
-5. 정상 보정 집합으로 현재 head의 logit 경계를 정하고 고정한다.
-6. 이전 head 출력이 바뀌지 않았는지 확인한 뒤 다음 깊이로 이동한다.
+5. 보정 집합에서 현재 head의 원시 logit 95백분위수를 구해 logit에서 뺀 뒤 sigmoid를 적용한다. 이 중심 이동은 기존 head 보정 절차다.
+6. 같은 보정 집합의 **그래프별** $S_n$을 계산하고 그 95백분위수 $\tau_n$을 저장한다. head별 분위수를 합성하는 방식과 결과가 다를 수 있다.
+7. 이전 head 출력과 저장 표본의 기존 조건을 재검사한 뒤 다음 깊이로 이동한다.
 
-cross-entropy는 사용자의 score 최소화·최대화를 안정적인 logit 손실로 구현한다. 현재 head의 sigmoid가 0.5가 되는 위치를 정상 보정 분위수로 이동시킨다. 추가 temperature 튜닝은 첫 실험에 넣지 않는다. sigmoid라는 이유만으로 급격한 경계나 확률 보정이 보장되지는 않는다.
-
-사용자가 제안한 최종 점수는
-
-$$
-S(G)=s_0+(1-s_0)s_1+(1-s_0)(1-s_1)s_2+\cdots
-=1-\prod_{j=0}^{5}(1-s_j)
-$$
-
-이다. 각 항은 최초 경보 깊이의 기여를 보여주지만 최종 합 자체는 head 순서에 불변이다. 여러 작은 점수도 누적되므로 전체 정상 오탐률은 따로 측정해야 한다. 이번 실험의 주된 목표는 탐지 benchmark 경쟁이 아니라 조건부 생성의 성립 여부다.
+설정에서 `training.calibration_quantile`은 개별 head의 logit 중심을 정하고 `gate.quantile`은 합성 점수의 통과 경계를 정한다. 둘은 독립된 설정이다. 마지막 head까지 학습하면 $S_5$로 test 전체의 AUROC와 AP를 계산한다. 이진 판정에도 같은 보정 규칙을 적용해 $S_5>\tau_5$인 경우를 이상으로 분류하고 FPR과 TPR을 보고한다. test 그래프는 생성 조건으로 미리 걸러내지 않는다.
 
 ## 6. 보장과 한계
 
@@ -124,7 +119,7 @@ MCMC의 정상분포가 $\pi_n$이라는 것과 유한 시간의 출력이 충�
 | 실험 | 검사 또는 비교 | 알아낼 것 |
 |---|---|---|
 | sampler 정확성 | 작은 유한 공간의 전이행렬, pCN 모멘트, 저장 표본 재검사 | 정의한 분포와 prefix 조건을 따르는가 |
-| prefix 고정 | 단계 학습 전후 이전 head의 logit | 뒤쪽 학습이 앞쪽 정상 집합을 바꾸지 않는가 |
+| prefix 고정 | 단계 학습 전후 이전 head의 점수와 가중치 | 뒤쪽 학습이 앞쪽 정상 집합을 바꾸지 않는가 |
 | 생성 효율 | 같은 prefix의 독립 rejection과 MCMC | 정상 영역 안의 이동이 유용한 표본을 제공하는가 |
 | mixing | 실제 변화율, 중복률, scalar ESS, 정점 수 이동, 독립 재시작 | 높은 통과율이 시작점 복제에 불과하지 않은가 |
 | 학습 신호 | 정상과 새 독립 chain의 대조 표본에서 현재 head 점수 | 앞쪽 판정을 통과한 대조군을 추가로 구분하는가 |
@@ -133,35 +128,32 @@ MCMC의 정상분포가 $\pi_n$이라는 것과 유한 시간의 출력이 충�
 
 유효 표본 100%만으로 성공이라고 판정하지 않는다. 정점 수가 움직이지 않으면 전역 mixing 결론을 유보하고, 자기상관이 높으면 저장 개수와 유효 표본 수를 구분한다. 독립 rejection이 충분히 통과하는 깊이에서는 그 표본의 통계와 MCMC 통계도 비교한다.
 
-## 8. 구현과 실행
+## 8. 구현과 재현
 
-구현은 `src/generation/prefix_conditional/`, 실행 진입점은 `scripts/run_prefix_conditional.py`, 설정은 `configs/generation/prefix_conditional.yaml`이다. 기존 TU loader와 CUDA 환경을 사용한다.
-
-각 실행은 설정, split과 원본 index, 전처리, 기준 분포, 깊이별 고정 모델 checkpoint, 생성 그래프, chain trace, rejection 통계, prefix 재검사와 실행 환경을 저장한다. 깊이별 중간 결과도 남긴다.
+구현은 `src/generation/prefix_conditional/`, 기본 설정은 [prefix_conditional.yaml](../configs/generation/prefix_conditional.yaml)이다. [실험 보고서](../reports/prefix_quantile_20261218/results.md)에 깊이별 경계와 생성 및 탐지 결과를 기록한다.
 
 ```bash
-OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
-/home/mingeon/.conda/envs/agdiff/bin/python scripts/run_prefix_conditional.py \
-  --config configs/generation/prefix_conditional.yaml \
-  --dataset ENZYMES --seeds 0 1 2 --device cuda:0 \
-  --output outputs/prefix_conditional/enzymes
+py=/home/mingeon/.conda/envs/agdiff/bin/python
+out=outputs/prefix_conditional/q95_20261218
+device=cpu
+"$py" scripts/run_prefix_conditional.py --dataset ENZYMES --seeds 0 1 2 \
+  --device "$device" --output "$out/enzymes"
+"$py" scripts/run_prefix_conditional.py --dataset BZR --seeds 0 \
+  --device "$device" --output "$out/bzr"
+"$py" scripts/evaluate_prefix_conditional.py \
+  --runs "$out/enzymes" "$out/bzr" \
+  --device "$device" --output "$out/test"
 ```
 
-이전의 head별 교집합 조건으로 얻은 결과는 [초기 실험 보고서](../reports/prefix_conditional_20261212/results.md)에 보존했다. 이번 합성 점수 조건 실험은 `*_composite_20261212` 디렉터리에 따로 저장한다. 기존 checkpoint의 판정 의미를 소급해서 바꾸지 않는다.
+새 실행에는 비어 있는 출력 경로를 지정한다. 각 실행은 설정, split과 원본 index, 전처리, 기준 분포, 모델, 생성 그래프, chain trace, rejection 통계, prefix 재검사와 실행 환경을 저장한다. `depth_d/results.json`의 `generation_gate`는 깊이 $d$ 학습에 사용한 조건이고 `next_gate`는 학습 후 산출한 $\tau_d$를 담는다. 깊이 0의 생성은 무조건 통과하며 저장된 경계 1은 사용하지 않는다.
 
-합성 점수 0.5 조건으로 재학습한 생성 검증과 같은 test split의 성능 비교는 [수정 실험 보고서](../reports/prefix_composite_20261212/results.md)에 기록했다.
-
-이미 고정된 prefix checkpoint가 있으면 학습 없이 생성만 실행한다. 예를 들어 depth 2 학습이 끝난 새 모델에서 head 0·1·2의 합성 점수가 0.5 이하인 그래프를 뽑는 명령은 다음과 같다.
+설정 version 3에서 보정 방식을 지정한다. 계산한 숫자는 기존 version 2 checkpoint 형식의 `prefix_gates`에 깊이별로 저장하므로 생성 시 재보정할 필요가 없다. 예를 들어 깊이 2를 학습한 모델에서 $S_2\leq\tau_2$인 그래프를 다시 뽑는 명령은 다음과 같다.
 
 ```bash
-/home/mingeon/.conda/envs/agdiff/bin/python scripts/sample_prefix_graphs.py \
-  --checkpoint outputs/prefix_conditional/enzymes_composite_20261212/seed_0/depth_2/model.pt \
-  --depth 3 --draws 256 --burn-in 256 --device cuda:0 \
-  --output outputs/prefix_conditional/fresh_depth3
+"$py" scripts/sample_prefix_graphs.py \
+  --checkpoint "$out/enzymes/seed_0/depth_2/model.pt" \
+  --depth 3 --draws 256 --burn-in 256 --device "$device" \
+  --output "$out/fresh_depth3_q95"
 ```
 
-`graphs.pt`의 `graphs`에는 원래 attribute 좌표의 $X,A$, `standardized_graphs`에는 GIN 입력 좌표의 $X,A$가 있다. 각 항목은 `x`, `a` tensor를 가진 dictionary다. 표본의 역할은 `conditional_contrastive_background`로 저장하며 실제 이상 label을 부여하지 않는다.
-
-생성 전용 명령은 checkpoint에 저장된 sampler 설정을 기본으로 사용한다. 예전 네 가지 이동의 checkpoint에서도 새 다섯 가지 이동을 사용하려면 `--sampler-config configs/generation/prefix_conditional.yaml`을 추가한다. 이 옵션은 기준 분포와 GIN 가중치 및 경계를 바꾸지 않는다. 실행 결과에는 checkpoint와 sampler 소스의 SHA, 실행 시간도 기록한다.
-
-새 version 2 checkpoint는 각 깊이의 판정 방식과 고정 경계를 `prefix_gates`에 저장한다. 기존 version 1 checkpoint를 읽으면 당시 사용한 head별 0.5 교집합을 그대로 복원한다. 새 기본 설정은 `gate.mode: composite`, `gate.threshold: 0.5`이며, 이전 조건의 재현용 설정은 `prefix_conditional_all_heads.yaml`이다.
+`graphs.pt`의 `graphs`에는 원래 속성 좌표, `standardized_graphs`에는 GIN 입력 좌표의 $X,A$가 들어 있다. 각 항목은 `x`, `a` tensor를 가진 dictionary다. 표본의 역할은 `conditional_contrastive_background`로 저장한다.

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Evaluate saved final GINs on their original complete test splits, without fitting.
 
-The reported score is the existing float32 implementation of
-1 - product(1 - s_j), j=0..5. Prefix gates are deliberately not used at test time.
+The reported score uses the checkpoint's precision for
+1 - product(1 - s_j), j=0..5. The saved full-depth threshold determines alarms.
+No test graphs are filtered by any gate.
 """
 import argparse
 import csv
@@ -18,7 +19,6 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-DEFAULT_BASELINE = ROOT / "outputs/prefix_conditional/test_evaluation_20261212/results.json"
 
 
 def digest(path):
@@ -82,14 +82,24 @@ def saturation(scores, heads, labels):
             "anomaly": summarize([i for i, value in enumerate(labels) if value == 1])}
 
 
-def fixed_threshold_metrics(scores, labels):
-    """Use the requested fixed 0.5 boundary; never fit a decision threshold."""
-    predicted = [score > .5 for score in scores]
+def final_threshold(model, state):
+    """Use the gate after the final head, never the one that generated its training data."""
+    from src.generation.prefix_conditional.model import PrefixGate
+    gate = PrefixGate.from_checkpoint(model, state, model.trained_depth + 1)
+    if gate.mode == "all_heads":
+        # Historical per-head generators evaluated the composite score at 0.5.
+        return .5, "legacy_composite_threshold"
+    return gate.threshold, "checkpoint_final_composite_gate"
+
+
+def fixed_threshold_metrics(scores, labels, threshold):
+    """The threshold is frozen before testing. Equality stays on the normal side."""
+    predicted = [score > threshold for score in scores]
     tn = sum(label == 0 and not alarm for label, alarm in zip(labels, predicted))
     fp = sum(label == 0 and alarm for label, alarm in zip(labels, predicted))
     fn = sum(label == 1 and not alarm for label, alarm in zip(labels, predicted))
     tp = sum(label == 1 and alarm for label, alarm in zip(labels, predicted))
-    return {"threshold": .5, "decision_rule": "anomaly_score > 0.5", "threshold_fitted": False,
+    return {"threshold": threshold, "decision_rule": f"anomaly_score > {threshold}", "threshold_fitted_on_test": False,
             "false_positive_rate": fp / (tn + fp), "true_positive_rate": tp / (tp + fn),
             "confusion": {"true_negative": tn, "false_positive": fp, "false_negative": fn, "true_positive": tp}}
 
@@ -122,8 +132,9 @@ def baseline_comparison(result, indices, labels, baseline, baseline_path):
         return {"status": "baseline_data_hash_missing_or_different", "baseline_data_sha256": old_data_hash}
     if old.get("score_formula") != result["score_formula"] or old.get("score_dtype") != result["score_dtype"]:
         return {"status": "score_definition_or_dtype_differ"}
+    old_threshold = old.get("fixed_threshold_metrics", {}).get("threshold", .5)
     old_fixed = fixed_threshold_metrics([float(row["anomaly_score"]) for row in predictions],
-                                        [int(row["is_anomaly"]) for row in predictions])
+                                        [int(row["is_anomaly"]) for row in predictions], old_threshold)
     return {"status": "same_test_data_labels_and_score_definition", "baseline_results": str(baseline_path),
             "baseline_checkpoint_sha256": old.get("checkpoint_sha256"),
             "baseline_auroc": old["auroc"], "baseline_average_precision": old["average_precision"],
@@ -162,8 +173,9 @@ def main():
     parser.add_argument("--runs", nargs="+", type=Path, required=True, help="Training run roots, seed directories, or manifest paths")
     parser.add_argument("--device", default="cuda:0", help="CUDA device for main evaluation; cpu is also supported")
     parser.add_argument("--output", type=Path, required=True, help="New output directory; existing directories are never overwritten")
-    parser.add_argument("--baseline", type=Path, default=DEFAULT_BASELINE, help="Prior evaluator results.json for matched test-set comparison")
-    parser.add_argument("--no-baseline", action="store_true")
+    comparison = parser.add_mutually_exclusive_group()
+    comparison.add_argument("--baseline", type=Path, help="Optional prior results.json for matched test-set comparison")
+    comparison.add_argument("--no-baseline", action="store_true", help="Report standalone metrics (default)")
     parser.add_argument("--batch-size", type=int, default=32)
     args = parser.parse_args()
     if args.batch_size < 1:
@@ -186,10 +198,8 @@ def main():
     manifests = discover_runs(args.runs)
     if not manifests:
         parser.error("No saved training manifests found")
-    baseline_path = args.baseline.expanduser().resolve()
-    baseline = None if args.no_baseline or not baseline_path.is_file() else json.loads(baseline_path.read_text())
-    if not args.no_baseline and baseline is None:
-        print(f"Baseline unavailable; reporting standalone metrics: {baseline_path}", file=sys.stderr)
+    baseline_path = args.baseline.expanduser().resolve() if args.baseline else None
+    baseline = json.loads(baseline_path.read_text()) if baseline_path else None
     args.output.mkdir(parents=True)
     script_copy = args.output / "evaluation_script.py"
     script_copy.write_bytes(Path(__file__).read_bytes())
@@ -254,19 +264,20 @@ def main():
             model.eval().requires_grad_(False)
             if model.layers != 5 or model.trained_depth != 5:
                 raise ValueError("Expected all six heads of a trained five-layer GIN")
+            threshold, threshold_source = final_threshold(model, state)
             if device.type == "cuda":
                 torch.cuda.synchronize(device)
             start = time.monotonic()
             with torch.inference_mode():
                 heads = model.scores(graphs, batch_size=args.batch_size)
                 combined = model.combine_scores(heads)
-                if heads.shape != (len(graphs), 6) or combined.dtype != torch.float32:
-                    raise ValueError("Unexpected head shape or score dtype; float32 score semantics must be preserved")
+                if heads.shape != (len(graphs), 6) or combined.dtype != model.score_dtype:
+                    raise ValueError("Unexpected head shape or score dtype for this checkpoint")
                 if not torch.isfinite(heads).all() or not torch.isfinite(combined).all():
                     raise FloatingPointError("Nonfinite test scores")
                 head_values, scores = heads.cpu().tolist(), combined.cpu().tolist()
             elapsed = time.monotonic() - start
-            fixed_metrics = fixed_threshold_metrics(scores, labels)
+            fixed_metrics = fixed_threshold_metrics(scores, labels, threshold)
             variant = directory.parent.name
             safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", f"{variant}_{dataset_name.lower()}_seed_{seed}")
             path_suffix = hashlib.sha256(str(directory).encode()).hexdigest()[:8]
@@ -289,6 +300,7 @@ def main():
                 "auroc": float(roc_auc_score(labels, scores)),
                 "average_precision": float(average_precision_score(labels, scores)),
                 "anomaly_prevalence": sum(labels) / len(labels),
+                "threshold": threshold, "threshold_source": threshold_source,
                 "fixed_threshold_metrics": fixed_metrics,
                 "false_positive_rate": fixed_metrics["false_positive_rate"],
                 "true_positive_rate": fixed_metrics["true_positive_rate"],
@@ -307,11 +319,11 @@ def main():
             results.append(result)
             write_json(args.output / "results.json", {"status": "running", "runs": results, "skipped": skipped,
                        "summary": summary(results), "evaluation_source_sha256": evaluator_hashes})
-            print(json.dumps({key: result[key] for key in ("dataset", "seed", "variant", "auroc", "average_precision", "false_positive_rate", "true_positive_rate", "unique_scores", "scores_exactly_one", "baseline_comparison")}), flush=True)
+            print(json.dumps({key: result[key] for key in ("dataset", "seed", "variant", "auroc", "average_precision", "threshold", "false_positive_rate", "true_positive_rate", "unique_scores", "scores_exactly_one", "baseline_comparison")}), flush=True)
         if not results:
             raise ValueError("None of the requested runs has a final trained model")
         metrics_fields = ["dataset", "variant", "seed", "normal_count", "anomaly_count", "auroc", "average_precision",
-                          "anomaly_prevalence", "false_positive_rate", "true_positive_rate", "true_negative", "false_positive", "false_negative", "true_positive",
+                          "anomaly_prevalence", "threshold", "threshold_source", "false_positive_rate", "true_positive_rate", "true_negative", "false_positive", "false_negative", "true_positive",
                           "unique_scores", "scores_exactly_one", "baseline_status",
                           "baseline_auroc", "baseline_average_precision", "auroc_delta", "average_precision_delta",
                           "baseline_false_positive_rate", "baseline_true_positive_rate", "false_positive_rate_delta", "true_positive_rate_delta",
@@ -333,7 +345,7 @@ def main():
                    "torch": str(torch.__version__), "baseline": str(baseline_path) if baseline else None,
                    "notes": ["Anomaly label is original graph label != the saved normal_label.",
                              "No prefix filtering, retraining, recalibration, or numerical reformulation is performed.",
-                             "Fixed-threshold FPR/TPR and confusion use score > 0.5; the threshold is never tuned on test data.",
+                             "FPR/TPR and confusion use score > threshold frozen before testing. Legacy all_heads runs retain their original composite cutoff.",
                              "AP should be interpreted alongside anomaly prevalence; ENZYMES test is highly imbalanced.",
                              "Variant summaries are descriptive across seeds, not uncertainty intervals."]})
         print(json.dumps({"output": str(args.output.resolve()), "summary": summary(results)}, indent=2))

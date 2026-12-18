@@ -56,7 +56,7 @@ def graph_summary(graphs):
 def gate_options(config):
     # Configs made before the composite-gate change retain their original meaning.
     if 'gate' not in config and config.get('version', 1) >= 2:
-        raise ValueError('Version 2 config requires an explicit gate definition')
+        raise ValueError('Config version 2 or later requires an explicit gate definition')
     return config.get('gate', {'mode': 'all_heads', 'threshold': .5})
 
 
@@ -110,11 +110,9 @@ def save_samples(path, result, normalizer, depth, prefix_checkpoint, gate_defini
                     normalization=normalizer.state_dict(), diagnostics=result.diagnostics), path)
 
 
-def checkpoint(path, model, base, normalizer, fit, ids, config):
-    gates = [PrefixGate(model, depth, **gate_options(config)).to_dict()
-             for depth in range(model.trained_depth + 2)]
+def checkpoint(path, model, base, normalizer, fit, ids, config, gates):
     torch.save(dict(version=2, role='frozen_prefix_generation', model_config=model.get_config(),
-                    prefix_gates=gates,
+                    prefix_gates=[gate.to_dict() for gate in gates],
                     model_state=model.state_dict(), base=base.state_dict(), normalization=normalizer.state_dict(),
                     seed_graphs=[g.state_dict() for g in fit], seed_graph_ids=ids, config=config), path)
 
@@ -150,7 +148,7 @@ def run_seed(config, dataset_name, seed, output, device, root, log=print):
     base = BaseGraphDistribution.fit(fit, max_nodes=dataset_cfg['max_nodes'], **config['base'])
     model = PrefixGIN(dataset.num_features, **config['model']).to(device)
     # Validate the selected definition before saving any checkpoints or generating.
-    PrefixGate(model, 0, **gate_options(config))
+    gates = [PrefixGate.for_next_stage(model, calibration, **gate_options(config))]
     sampler_cfg = SamplerConfig(**config['sampler']).validate()
     eval_cfg = replace(sampler_cfg, draws=config['evaluation']['independent_draws'])
     write_json(output / 'split.json', {**split, 'fit_indices': fit_ids, 'gate_calibration_indices': calibration_ids})
@@ -172,7 +170,7 @@ def run_seed(config, dataset_name, seed, output, device, root, log=print):
                     fit_normals=len(fit), calibration_normals=len(calibration), validation_normals=len(validation),
                     layers=model.layers, heads=model.layers + 1, device=str(device),
                     generation_gate=gate_options(config),
-                    gpu=torch.cuda.get_device_name(device), torch=str(torch.__version__),
+                    gpu=torch.cuda.get_device_name(device) if device.type == 'cuda' else None, torch=str(torch.__version__),
                     source_sha256=hashes,
                     data_sha256=hashlib.sha256((data_root / dataset_name / 'processed/data.pt').read_bytes()).hexdigest(),
                     base=base.metadata, base_node_support=[base.n_min, base.n_max],
@@ -185,8 +183,8 @@ def run_seed(config, dataset_name, seed, output, device, root, log=print):
             directory = output / f'depth_{depth}'
             directory.mkdir()
             prefix_path = directory / 'prefix.pt'
-            checkpoint(prefix_path, model, base, normalizer, fit, fit_ids, config)
-            gate = PrefixGate(model, depth, **gate_options(config))
+            checkpoint(prefix_path, model, base, normalizer, fit, fit_ids, config, gates)
+            gate = gates[depth]
             passed = gate(fit).cpu().tolist()
             split_at = len(fit) // 2
             train_seeds = [g for g, ok in zip(fit[:split_at], passed[:split_at]) if ok]
@@ -197,7 +195,8 @@ def run_seed(config, dataset_name, seed, output, device, root, log=print):
                 raise RuntimeError(f'No fit-normal starting graph passes prefix at depth {depth}')
             if overlap:
                 train_seeds = eval_seeds = feasible
-            log(f'PREFIX {dataset_name} seed={seed} depth={depth} generating; feasible_normals={sum(passed)}/{len(fit)}', flush=True)
+            log(f'PREFIX {dataset_name} seed={seed} depth={depth} generating; threshold={gate.threshold} '
+                f'feasible_normals={sum(passed)}/{len(fit)}', flush=True)
             if depth == 0:
                 training = sample_rejection(base, gate, sampler_cfg.draws, config['evaluation']['batch_size'],
                                             'cpu', seed + 2001)
@@ -224,7 +223,9 @@ def run_seed(config, dataset_name, seed, output, device, root, log=print):
             recheck = bool(gate(training.samples).all()) and bool(gate(evaluation.samples).all())
             if not recheck:
                 raise AssertionError('A later training stage changed generated-prefix membership')
-            checkpoint(directory / 'model.pt', model, base, normalizer, fit, fit_ids, config)
+            full_gate = PrefixGate.for_next_stage(model, calibration, **gate_options(config))
+            gates.append(full_gate)
+            checkpoint(directory / 'model.pt', model, base, normalizer, fit, fit_ids, config, gates)
             restored = PrefixGIN(**model.get_config()).to(device)
             saved_state = torch.load(directory / 'model.pt', map_location=device, weights_only=True)
             restored.load_state_dict(saved_state['model_state'])
@@ -232,9 +233,11 @@ def run_seed(config, dataset_name, seed, output, device, root, log=print):
             restored_gate = PrefixGate.from_checkpoint(restored, saved_state, depth)
             if restored_gate.to_dict() != gate.to_dict() or not bool(restored_gate(training.samples).all()):
                 raise AssertionError('Checkpoint changed the frozen generation gate')
-            full_gate = PrefixGate(model, depth + 1, **gate_options(config))
+            if PrefixGate.from_checkpoint(restored, saved_state, depth + 1).to_dict() != full_gate.to_dict():
+                raise AssertionError('Checkpoint changed the next generation gate')
             result = dict(depth=depth, required_prefix_heads=list(range(depth)), feasible_fit_normals=sum(passed),
                           generation_gate=gate.to_dict(),
+                          next_gate=full_gate.to_dict(),
                           train_seed_count=len(train_seeds), evaluation_seed_count=len(eval_seeds), seed_pools_overlap=overlap,
                           sampling=training.diagnostics, independent_sampling=evaluation.diagnostics,
                           rejection=rejection.diagnostics, fit=fitted, prefix_recheck_after_training=recheck,

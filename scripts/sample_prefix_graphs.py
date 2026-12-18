@@ -35,7 +35,7 @@ def main():
     from src.generation.prefix_conditional.experiment import save_samples, write_json
     torch.set_num_threads(1)
     set_seed(args.seed)
-    device = require_cuda(args.device)
+    device = torch.device("cpu") if args.device == "cpu" else require_cuda(args.device)
     state = torch.load(args.checkpoint, map_location='cpu', weights_only=True)
     if state.get('role') != 'frozen_prefix_generation' or state.get('version') not in (1, 2):
         raise ValueError('Expected a prefix generation checkpoint')

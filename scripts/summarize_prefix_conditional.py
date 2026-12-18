@@ -17,6 +17,8 @@ import sys
 
 FIELDS = [
     "dataset", "variant", "run_root", "run_directory", "seed", "run_status", "depth", "stream", "sampling_method",
+    "gate_mode", "gate_quantile", "generation_gate_threshold", "next_gate_threshold",
+    "fit_prefix_pass_fraction_after_current_head", "calibration_prefix_pass_fraction_after_current_head",
     "retained", "unique_retained", "unique_fraction", "proposals", "chains",
     "post_burn_transitions_per_chain", "mcmc_changed_fraction", "mcmc_accepted_fraction",
     "refresh_proposals", "refresh_accepted", "refresh_accepted_per_chain",
@@ -68,13 +70,25 @@ def summarize_stream(manifest, stage, stream, sampling, path, run):
     valid_ess = [ess / post_steps for ess in scalar_ess if ess is not None and post_steps]
     refresh = sampling.get("moves", {}).get("refresh", {})
     node_move = sampling.get("moves", {}).get("node_birth_death", {})
-    validation = stage.get("scores", {}).get("validation_normal", {})
+    scores = stage.get("scores", {})
+    fit = scores.get("fit_normal", {})
+    calibration = scores.get("calibration_normal", {})
+    validation = scores.get("validation_normal", {})
+    policy = manifest.get("generation_gate", {})
+    # Old runs without gate metadata used a fixed per-head intersection.
+    generation_gate = stage.get("generation_gate", policy or {"mode": "all_heads", "threshold": .5})
+    next_gate = fit.get("normal_gate", generation_gate if "quantile" not in policy else {})
     diagnostic = stage.get("diagnostics", {})
     rejection = stage.get("rejection", {})
     return {
         "dataset": manifest["dataset"], "variant": run.parent.name, "run_root": str(run.parent), "run_directory": str(run),
         "seed": manifest["seed"], "run_status": manifest.get("status", "unknown"),
         "depth": stage["depth"], "stream": stream, "sampling_method": sampling.get("method"),
+        "gate_mode": generation_gate.get("mode"), "gate_quantile": policy.get("quantile"),
+        "generation_gate_threshold": generation_gate.get("threshold") if stage["depth"] else None,
+        "next_gate_threshold": next_gate.get("threshold"),
+        "fit_prefix_pass_fraction_after_current_head": fit.get("prefix_pass_fraction", fit.get("joint_pass_fraction")),
+        "calibration_prefix_pass_fraction_after_current_head": calibration.get("prefix_pass_fraction", calibration.get("joint_pass_fraction")),
         "retained": sampling.get("retained"), "unique_retained": sampling.get("unique_retained"),
         "unique_fraction": ratio(sampling.get("unique_retained"), sampling.get("retained")),
         "proposals": sampling.get("proposals"), "chains": chains, "post_burn_transitions_per_chain": post_steps,
@@ -151,8 +165,9 @@ def plot_dataset(dataset, rows, output):
         return []
     plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.right": False,
                          "pdf.fonttype": 42, "savefig.dpi": 180})
-    figure, grid = plt.subplots(4, 2, figsize=(12, 13), constrained_layout=True)
-    axes = grid.flatten()
+    figure = plt.figure(figsize=(12, 14), constrained_layout=True)
+    grid = figure.add_gridspec(5, 2, height_ratios=[1, 1, 1, 1, .45])
+    axes = [figure.add_subplot(grid[i]) for i in range(8)]
     colors = {run: plt.get_cmap("tab10")(i % 10) for i, run in enumerate(runs)}
     def line(axis, group, key, linestyle="-", marker="o"):
         selected = [(row["depth"], row[key]) for row in group if row.get(key) is not None]
@@ -170,12 +185,13 @@ def plot_dataset(dataset, rows, output):
         line(axes[5], group, "scalar_ess_fraction_median")
         line(axes[5], group, "scalar_ess_fraction_min", "--", "x")
         line(axes[6], group, "scalar_ess_undefined_fraction")
+        line(axes[7], group, "next_gate_threshold")
     titles = ["Independent Q rejection acceptance", "MCMC transitions that change the graph",
               "External-normal coverage after training head n", "Full-Q refresh and node-count movement",
               "Unique / retained graph states", "Scalar ESS / post-burn transition count",
-              "Undefined scalar-chain ESS entries"]
+              "Undefined scalar-chain ESS entries", "Threshold after training head n"]
     all_depths = sorted({row["depth"] for row in rows})
-    for i, axis in enumerate(axes[:7]):
+    for i, axis in enumerate(axes):
         axis.set_title(titles[i], loc="left", fontweight="bold", fontsize=11)
         axis.set_xlabel("Stage n (generation uses heads < n)")
         axis.set_xticks(all_depths)
@@ -183,7 +199,7 @@ def plot_dataset(dataset, rows, output):
         axis.grid(alpha=.2)
         if i not in (0, 3, 5):
             axis.set_ylim(-.035, 1.035)
-        if i != 3:
+        if i not in (3, 7):
             axis.yaxis.set_major_formatter(PercentFormatter(1))
     axes[0].set_yscale("symlog", linthresh=.001)
     axes[0].set_ylim(-.00012, 1.3)
@@ -191,31 +207,33 @@ def plot_dataset(dataset, rows, output):
     axes[0].set_yticklabels(["0%", "0.1%", "1%", "10%", "100%"])
     axes[0].set_ylabel("Accepted / independent proposals")
     axes[1].set_ylabel("Changed / all transition proposals")
-    axes[2].set_ylabel("Pass saved normal gate using heads 0,...,n")
+    axes[2].set_ylabel("Fraction passing the saved gate")
     axes[3].set_ylabel("Events / chain")
     axes[3].set_ylim(bottom=-.025)
     axes[4].set_ylabel("Unique states / retained states")
     axes[5].set_ylabel("Median (solid), minimum (dashed)")
     axes[5].set_ylim(bottom=-.002)
     axes[6].set_ylabel("Constant or too-short series")
-    for i in (1, 3, 5, 6):
-        axes[i].annotate("Stage 0: IID; MCMC metric not applicable", xy=(.02, .03), xycoords="axes fraction", fontsize=8, color=".35")
-    axes[7].axis("off")
-    handles = [Line2D([], [], color=colors[(root, seed)], marker="o", label=f"{Path(root).name} / seed {seed}") for root, seed in runs]
-    axes[7].legend(handles=handles, loc="upper left", frameon=False, title=dataset, fontsize=8)
+    axes[7].set_ylabel("Score threshold for stage n + 1")
+    legend = figure.add_subplot(grid[4, 0])
+    legend.axis("off")
+    handles = []
+    for run in runs:
+        row = next(r for r in rows if (r["run_root"], r["seed"]) == run)
+        policy = f'q={row["gate_quantile"]:g}' if row["gate_quantile"] is not None else "fixed"
+        label = f'{row["variant"]} / seed {row["seed"]} / {row["gate_mode"]} ({policy})'
+        handles.append(Line2D([], [], color=colors[run], marker="o", label=label))
+    legend.legend(handles=handles, loc="upper left", frameon=False, title=dataset, fontsize=8)
     counts = sorted({row["external_normal_count"] for row in rows if row["external_normal_count"] is not None})
-    notes = ("MCMC panels use the independent restart.\n"
-             "Rejection acceptance and MCMC validity are different metrics.\n"
-             "Movement: solid = accepted full-Q refreshes;\n"
-             "dashed = changes in node count, both divided by chain count.\n"
-             "ESS is normalized by all post-burn transitions per chain,\n"
-             "not the number of retained/thinned graph states.\n"
-             "Median/min exclude undefined ESS; missing fraction shown.\n"
-             "Duplicate states remain in the sampling output.\n"
-             "These are descriptive runs, not convergence/significance tests.\n"
-             f"External normal sample counts across runs: {counts}")
-    axes[7].text(0, max(.42, .84 - .085 * len(runs)), notes, transform=axes[7].transAxes, va="top", fontsize=8.5, linespacing=1.45)
-    figure.suptitle(f"{dataset}: prefix-conditional graph generation diagnostics", fontsize=16, fontweight="bold")
+    notes = ("MCMC starts at stage 1. Panels use independent restarts and retain repeats.\n"
+             "Movement counts accepted full-Q refreshes (solid) and changes in N (dashed).\n"
+             "ESS summaries exclude undefined chains. They do not establish convergence.\n"
+             "Stage 0 draws directly from Q. Each later stage uses the previous threshold.\n"
+             f"External normal sample counts across runs are {counts}.")
+    caption = figure.add_subplot(grid[4, 1])
+    caption.axis("off")
+    caption.text(0, .95, notes, transform=caption.transAxes, va="top", fontsize=8.5, linespacing=1.45)
+    figure.suptitle(f"{dataset} prefix-conditional graph generation diagnostics", fontsize=16, fontweight="bold")
     stem = re.sub(r"[^a-z0-9_-]+", "_", dataset.lower()) + "_sampling_diagnostics"
     paths = []
     for extension in ("png", "pdf"):
@@ -244,7 +262,12 @@ def main():
         figures.extend(plot_dataset(dataset, rows, args.output))
     definitions = {
         "depth": "Stage n generates using frozen heads 0..n-1; external coverage is measured after adding head n.",
-        "normal_gate": "Uses the saved composite-score gate for new runs; historical runs without gate metadata use the per-head intersection.",
+        "gate_mode": "Composite compares the combined score to one threshold. Historical runs without gate metadata use the per-head intersection.",
+        "gate_quantile": "Requested quantile for the composite threshold. Blank for fixed thresholds.",
+        "generation_gate_threshold": "Saved threshold used to generate the current stage's graphs. Blank for unconditional stage 0.",
+        "next_gate_threshold": "Saved threshold for heads 0..n after fitting stage n. Stage n+1 uses this value for generation.",
+        "fit_prefix_pass_fraction_after_current_head": "Fraction of fit normals passing the threshold for heads 0..n.",
+        "calibration_prefix_pass_fraction_after_current_head": "Fraction of calibration normals passing the threshold for heads 0..n.",
         "independent_restart": "Fresh MCMC chains (or IID Q draws at n=0), distinct from the background used to fit the current head.",
         "mcmc_changed_fraction": "Number of accepted graph-changing proposals divided by all proposals, including burn-in.",
         "rejection_acceptance_fraction": "Independent Q draws passing the prefix divided by the fixed independent proposal budget.",

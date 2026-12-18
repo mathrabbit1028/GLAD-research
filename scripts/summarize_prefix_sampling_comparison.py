@@ -69,6 +69,9 @@ def verify_exports(root):
         gate = PrefixGate.from_checkpoint(model, state, settings["depth"])
         normalizer = AttributeNormalizer.from_state_dict(state["normalization"])
         saved = torch.load(directory / "graphs.pt", map_location="cpu", weights_only=True)
+        for metadata in (settings, saved):
+            if metadata.get("generation_gate", gate.to_dict()) != gate.to_dict():
+                raise AssertionError(f"Exported gate differs from the checkpoint: {directory}")
         graphs = [Graph.from_state_dict(g) for g in saved["standardized_graphs"]]
         raw = [normalizer.transform(Graph.from_state_dict(g)) for g in saved["graphs"]]
         valid, raw_valid = gate(graphs).cpu(), gate(raw).cpu()
@@ -82,6 +85,8 @@ def verify_exports(root):
                            model.scores(raw, settings["depth"] - 1)).abs().max())
         records[directory.name] = {
             "checkpoint_sha256_actual": digest(checkpoint_path), "retained": len(graphs),
+            "generation_gate": gate.to_dict(),
+            "gate_quantile": state.get("config", {}).get("gate", {}).get("quantile"),
             "invalid_standardized": int((~valid).sum()), "invalid_raw_roundtrip": int((~raw_valid).sum()),
             "membership_flips": int((valid != raw_valid).sum()), "max_roundtrip_score_difference": delta,
             "retained_node_counts": [g.num_nodes for g in graphs],
@@ -151,6 +156,8 @@ def summarize(root, verification):
         if full_transitions != record["node_count_transitions"]:
             raise AssertionError(f"Node-count transitions disagree with trace: {directory}")
         row = {"variant": variant, "seed": record["seed"], "depth": record["depth"],
+               "gate_mode": check["generation_gate"]["mode"], "gate_quantile": check["gate_quantile"],
+               "generation_gate_threshold": check["generation_gate"]["threshold"],
                "chains": config["chains"], "burn_in": config["burn_in"], "thin": config["thin"],
                "retained": record["retained"], "unique_retained": record["unique_retained"],
                "proposals": len(trace), "post_transitions_per_chain": post_steps,
@@ -223,12 +230,12 @@ def summarize(root, verification):
         "definitions": {
             "node_occupancy": "Histogram of all post-burn transition states, including repeated states; not an IID sample count.",
             "node_range": "Per-chain maximum minus minimum N among the post-burn transition states.",
-            "ess_fraction": "Stored scalar ESS divided by actual post-burn transition count per chain (128 here), not thinned export count (16 per chain).",
+            "ess_fraction": "Stored scalar ESS divided by the post-burn transition count per chain.",
             "undefined_ess": "Constant or too-short traces have undefined ESS. They are not assigned ESS=0 or treated as evidence of good mixing.",
             "runtime": "Sampling elapsed seconds reported by the CLI; excludes model restore and export.",
             "changed_fraction": "Accepted proposals that alter X or A, divided by all proposals; all and post-burn versions are distinct.",
             "comparison_scope": "Same fixed prefix and Q; mixture weights differ. Local node moves replace some pCN/edge-refresh probability.",
-            "limitations": "Three paired sampler seeds are descriptive. N movement and scalar ESS do not prove global convergence or agreement with the conditional target distribution.",
+            "limitations": "Paired sampler runs are descriptive. N movement and scalar ESS do not prove global convergence or agreement with the conditional target distribution.",
         }}
     return rows, chain_rows, comparison
 
@@ -243,6 +250,8 @@ def plot(comparison, output):
     plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.right": False,
                          "pdf.fonttype": 42, "savefig.dpi": 180})
     figure, axes = plt.subplots(2, 2, figsize=(12, 9), constrained_layout=True)
+    settings = comparison["runs"][0]["summary"]
+    chains = comparison["variants"][VARIANTS[0]]["chain_count"]
     node_support = [int(n) for variant in VARIANTS
                     for n in comparison["variants"][variant]["post_node_occupancy"]["fractions"]]
     nodes = list(range(min(node_support), max(node_support) + 1))
@@ -260,7 +269,7 @@ def plot(comparison, output):
         median = statistics.median(values)
         axes[0, 1].hlines(median, index - .22, index + .22, color="black", linewidth=2)
         axes[0, 1].text(index + .25, median, f"median {median:g}", va="center", fontsize=9)
-    axes[0, 1].set(title="B. Within-chain N movement (48 chains per variant)", ylabel="Post-burn max(N) - min(N)", xticks=[0, 1],
+    axes[0, 1].set(title=f"B. Within-chain N movement ({chains} chains per variant)", ylabel="Post-burn max(N) - min(N)", xticks=[0, 1],
                    xticklabels=["Refresh only", "+ node moves"], xlim=(-.45, 1.8))
     ess_axis = axes[1, 0]
     for scalar_index, scalar in enumerate(SCALARS):
@@ -274,10 +283,12 @@ def plot(comparison, output):
                                       flierprops={"markersize": 3, "markeredgecolor": colors[variant], "alpha": .5})
                 box["boxes"][0].set(facecolor=colors[variant], alpha=.7)
             else:
-                ess_axis.annotate("undefined\n48/48 constant", (position, .12), ha="center", va="bottom",
-                                  fontsize=8, color=colors[variant])
-    ess_axis.set(title="C. Scalar ESS / 128 post-burn states", ylabel="Per-chain ESS fraction", xticks=range(4),
-                 xticklabels=["Nodes", "Edges", "Attribute\nmean", "Attribute\nRMS"], ylim=(0, .18), xlim=(-.6, 3.6))
+                ess_axis.annotate("undefined", (position, .7), xycoords=("data", "axes fraction"),
+                                  ha="center", va="bottom", fontsize=8, color=colors[variant])
+    ess_axis.set(title=f'C. Scalar ESS / {settings["post_transitions_per_chain"]} post-burn states',
+                 ylabel="Per-chain ESS fraction", xticks=range(4),
+                 xticklabels=["Nodes", "Edges", "Attribute\nmean", "Attribute\nRMS"], xlim=(-.6, 3.6))
+    ess_axis.set_ylim(bottom=0)
     ess_axis.yaxis.set_major_formatter(PercentFormatter(1))
     for variant in VARIANTS:
         selected = [run["summary"] for run in comparison["runs"] if run["summary"]["variant"] == variant]
@@ -291,7 +302,10 @@ def plot(comparison, output):
     axes[1, 1].margins(x=.2, y=.2)
     for axis in axes.flat:
         axis.grid(alpha=.18)
-    figure.suptitle("Same frozen GIN prefix: testing local node-count moves\nENZYMES, heads 0–4 fixed; three paired sampler seeds", fontsize=15, fontweight="bold")
+    figure.suptitle("Testing local node-count moves with the same frozen GIN prefix\n"
+                    f'Heads 0–{settings["depth"] - 1}, {settings["gate_mode"]} threshold '
+                    f'{settings["generation_gate_threshold"]:.6g}, {len(comparison["paired_sampler_seeds"])} paired seeds',
+                    fontsize=15, fontweight="bold")
     figure.supxlabel("Fixed-time states include repeats. Occupancy and scalar ESS do not establish global convergence.", fontsize=9)
     paths = []
     for suffix in ("png", "pdf"):

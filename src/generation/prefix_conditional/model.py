@@ -25,11 +25,14 @@ class GINBlock(nn.Module):
 
 
 class PrefixGIN(nn.Module):
-    def __init__(self, input_dim, hidden_dim=32, layers=5):
+    def __init__(self, input_dim, hidden_dim=32, layers=5, score_dtype='float32'):
         super().__init__()
         if min(input_dim, hidden_dim) < 1 or layers < 0:
             raise ValueError('Invalid GIN dimensions')
         self.input_dim, self.hidden_dim, self.layers = input_dim, hidden_dim, layers
+        if score_dtype not in ('float32', 'float64'):
+            raise ValueError('score_dtype must be float32 or float64')
+        self.score_dtype = getattr(torch, score_dtype)
         self.input = mlp(input_dim, hidden_dim, hidden_dim)
         self.blocks = nn.ModuleList([GINBlock(hidden_dim) for _ in range(layers)])
         self.heads = nn.ModuleList([mlp(4 * hidden_dim + 1, hidden_dim, 1)
@@ -46,7 +49,8 @@ class PrefixGIN(nn.Module):
         return next(self.parameters()).device
 
     def get_config(self):
-        return dict(input_dim=self.input_dim, hidden_dim=self.hidden_dim, layers=self.layers)
+        return dict(input_dim=self.input_dim, hidden_dim=self.hidden_dim, layers=self.layers,
+                    score_dtype=str(self.score_dtype).split('.')[-1])
 
     def _depth(self, upto):
         upto = self.layers if upto is None else int(upto)
@@ -83,8 +87,10 @@ class PrefixGIN(nn.Module):
         if upto < 0:
             raise ValueError('No trained heads')
         if not graphs:
-            return torch.empty(0, upto + 1, device=self.device)
-        return torch.cat([self.forward_packed(*pack_graphs(graphs[i:i + batch_size], self.device), upto).sigmoid()
+            return torch.empty(0, upto + 1, device=self.device, dtype=self.score_dtype)
+        # Cast before sigmoid: float32 can already round a head to 1 before composition.
+        return torch.cat([self.forward_packed(*pack_graphs(graphs[i:i + batch_size], self.device), upto)
+                          .to(self.score_dtype).sigmoid()
                           for i in range(0, len(graphs), batch_size)])
 
     @torch.no_grad()
@@ -127,7 +133,7 @@ class PrefixGIN(nn.Module):
 class PrefixGate:
     """A fixed boundary on heads 0,...,depth-1, excluding the candidate head.
 
-    Composite mode compares 1-prod(1-s_j) with one fixed threshold. The explicit
+    Composite mode compares 1-prod(1-s_j) with this depth's frozen threshold. The explicit
     all_heads mode preserves the former per-head intersection for old runs.
     Gate metadata lives in the experiment checkpoint, not the GIN state_dict.
     """
@@ -150,6 +156,27 @@ class PrefixGate:
 
     def to_dict(self):
         return dict(depth=self.depth, mode=self.mode, threshold=self.threshold)
+
+    @classmethod
+    @torch.no_grad()
+    def for_next_stage(cls, model, calibration, *, mode, threshold=None, quantile=None):
+        """Resolve a gate once, after fitting and centering the latest head."""
+        depth = model.trained_depth + 1
+        if quantile is None:
+            return cls(model, depth, mode, threshold)
+        if mode != 'composite' or threshold is not None:
+            raise ValueError('A gate quantile requires composite mode without a fixed threshold')
+        if isinstance(quantile, bool) or not isinstance(quantile, Real) or not 0 < quantile <= 1:
+            raise ValueError('Gate quantile must be in (0,1]')
+        if depth == 0:
+            return cls(model, depth, mode, 1.)  # Unconditional, no trained heads yet.
+        if not calibration:
+            raise ValueError('Gate calibration requires normal graphs')
+        scores = model.anomaly_score(calibration, upto=depth - 1)
+        if not torch.isfinite(scores).all():
+            raise FloatingPointError('Nonfinite composite calibration scores')
+        cutoff = torch.quantile(scores, float(quantile), interpolation='linear')
+        return cls(model, depth, mode, float(cutoff))
 
     @classmethod
     def from_checkpoint(cls, model, state, depth):

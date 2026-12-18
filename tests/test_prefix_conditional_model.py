@@ -125,6 +125,65 @@ class PrefixConditionalModelTests(unittest.TestCase):
         scores.assert_called_with(self.normals[:2], 1)
         self.assertEqual(composite.threshold, .5)
 
+    def test_gate_uses_quantile_of_per_graph_composites_and_only_latest_cutoff(self):
+        self.model._trained_depth.fill_(1)
+        # The two highest scores for individual heads occur on different graphs.
+        values = torch.tensor([[.1, .1], [.2, .2], [.8, .1], [.1, 1.]])
+        with patch.object(self.model, 'scores', return_value=values) as scores:
+            gate = PrefixGate.for_next_stage(self.model, self.calibration[:4],
+                                             mode='composite', quantile=.95)
+            scores.assert_called_once_with(self.calibration[:4], 1)
+        self.assertEqual(gate.depth, 2)
+        self.assertAlmostEqual(gate.threshold, .15 * .82 + .85 * 1., places=6)
+        # A high first head is allowed if the latest composite passes.
+        with patch.object(self.model, 'scores', return_value=torch.tensor([[.95, .1], [.9, .9]])):
+            self.assertEqual(gate(self.background[:2]).tolist(), [True, False])
+
+    def test_precision_is_restored_before_sigmoid_for_near_one_thresholds(self):
+        precise = PrefixGIN(input_dim=2, layers=0, score_dtype='float64')
+        restored = PrefixGIN(**precise.get_config())
+        restored._trained_depth.fill_(0)
+        logits = torch.tensor([[24.], [32.]])
+        self.assertTrue((logits.sigmoid() == 1).all())
+        with patch.object(restored, 'forward_packed', return_value=logits):
+            gate = PrefixGate.for_next_stage(restored, self.calibration[:2],
+                                             mode='composite', quantile=.95)
+            self.assertLess(gate.threshold, 1.)
+            self.assertEqual(gate(self.calibration[:2]).tolist(), [True, False])
+        self.assertEqual(self.model.score_dtype, torch.float32)
+
+    def test_calibrated_gate_is_frozen_and_restored_without_recalibration(self):
+        gates = []
+        for depth in range(3):
+            gate = PrefixGate.for_next_stage(self.model, self.calibration,
+                                             mode='composite', quantile=.95)
+            gates.append(gate.to_dict())
+            self.assertEqual(gate.depth, depth)
+            if depth == 0:
+                self.assertTrue(gate(self.background).all())
+            else:
+                expected = torch.quantile(self.model.anomaly_score(self.calibration), .95)
+                self.assertEqual(gate.threshold, float(expected))
+            before = gate(self.normals)
+            self.fit(depth)
+            restored = PrefixGate.from_checkpoint(self.model, {'version': 2, 'prefix_gates': gates}, depth)
+            self.assertEqual(restored.to_dict(), gates[depth])
+            self.assertTrue(torch.equal(restored(self.normals), before))
+
+    def test_invalid_quantile_or_calibration_is_rejected(self):
+        self.model._trained_depth.fill_(0)
+        for q in (0, -1, 1.1, True, '0.95', float('nan')):
+            with self.subTest(q=q), self.assertRaises(ValueError):
+                PrefixGate.for_next_stage(self.model, self.calibration, mode='composite', quantile=q)
+        for options in [dict(mode='all_heads'), dict(mode='composite', threshold=.5)]:
+            with self.assertRaises(ValueError):
+                PrefixGate.for_next_stage(self.model, self.calibration, quantile=.95, **options)
+        with self.assertRaises(ValueError):
+            PrefixGate.for_next_stage(self.model, [], mode='composite', quantile=.95)
+        with patch.object(self.model, 'anomaly_score', return_value=torch.tensor([float('nan')])):
+            with self.assertRaises(FloatingPointError):
+                PrefixGate.for_next_stage(self.model, self.calibration, mode='composite', quantile=.95)
+
     def test_composite_boundary_is_inclusive_and_nonfinite_values_fail(self):
         self.model._trained_depth.fill_(1)
         values = torch.tensor([[.2, .375 - 1e-8], [.2, .375], [.2, .375 + 1e-8],
