@@ -25,19 +25,19 @@ two mixtures. Its classifier uses no ellipsoid geometry or sample rejection.
 The [three-seed MUTAG experiment](reports/prior_mixture_gin_experiment.md)
 finds strong synthetic-pilot separation but weak, variable transfer to real anomalies.
 
-The [prefix-conditional graph generation proposal](docs/gin_scale_controlled_anomaly_proposal.md)
-defines a background graph distribution restricted to the normal region of a
-single frozen GIN prefix. Run `scripts/run_prefix_conditional.py` with
-`configs/generation/prefix_conditional.yaml` for the normal-only generation
-experiment, or `scripts/sample_prefix_graphs.py` to generate from an existing
-prefix checkpoint without training. After each head, compute the 95th percentile
-of the composite score `1 - product(1 - s_j)` on the internal normal calibration
-split. The next stage accepts graphs at or below that saved threshold. Stage 0
-draws directly from the base distribution. These standalone scripts accept an
-explicit `--device cpu` and default to CUDA. The
-[ENZYMES and BZR experiments](reports/prefix_quantile_20261218/results.md)
-report thresholds, sampling diagnostics, saved-graph checks and matched test
-results. Historical checkpoints retain their original gates and score precision.
+The [GIN contrast generator](docs/gin_prefix_recombination.md) reassigns
+observed node attributes on normal graph structures. At depth zero it shuffles
+attributes column by column. Later stages permute rows within degree classes
+and require the previous composite score to pass its saved normal 95th percentile.
+From depth two, candidates are ranked by their previous scores' proximity to
+the source graph's empirical ranks. Run `scripts/run_prefix_conditional.py`
+with [the default configuration](configs/generation/prefix_recombination.yaml)
+or use `scripts/sample_prefix_graphs.py` with an existing checkpoint. The
+standalone scripts default to CUDA and accept an explicit `--device cpu`.
+The [experiment report](reports/prefix_recombination_20261218/results.md)
+compares the generator with random selection and the
+[previous MCMC approach](docs/gin_scale_controlled_anomaly_proposal.md).
+To reproduce MCMC, pass `--config configs/generation/prefix_conditional.yaml`.
 
 MUSE is independently implemented and UniFORM is an experimental paper-based
 adaptation with unverified fidelity. Configuring a baseline does not establish

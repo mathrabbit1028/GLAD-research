@@ -16,6 +16,7 @@ from src.utils.seed import set_seed
 from . import (Graph, AttributeNormalizer, BaseGraphDistribution, SamplerConfig,
                SamplingResult, sample_conditional, sample_rejection, validate_graph)
 from .model import PrefixGIN, PrefixGate, fit_stage
+from .recombination import RecombinationConfig, sample_recombined
 
 
 def write_json(path, data):
@@ -75,12 +76,12 @@ def score_summary(model, graphs, depth, gate):
 
 @torch.no_grad()
 def learning_diagnostics(model, depth, fit, validation, background, evaluation, gate):
-    """Held-out normals and fresh chains describe utility; never affect generation."""
+    """Held-out normals and fresh samples describe utility; never affect generation."""
     from sklearn.metrics import roc_auc_score
     valid = [g for g, passed in zip(validation, gate(validation).cpu().tolist()) if passed]
     out = dict(normal_validation_count=len(validation), prefix_passing_validation_count=len(valid),
                current_head_auc=None, lower_readout_mean_shift=None,
-               note='Readout shift is descriptive; MCMC draws are correlated, not IID anomalies.')
+               note='Readout shift is descriptive; Generated examples may share an anchor or chain.')
     if not valid or not evaluation:
         return out
     left = model.scores(valid, depth)[:, depth].cpu().tolist()
@@ -113,7 +114,7 @@ def save_samples(path, result, normalizer, depth, prefix_checkpoint, gate_defini
 def checkpoint(path, model, base, normalizer, fit, ids, config, gates):
     torch.save(dict(version=2, role='frozen_prefix_generation', model_config=model.get_config(),
                     prefix_gates=[gate.to_dict() for gate in gates],
-                    model_state=model.state_dict(), base=base.state_dict(), normalization=normalizer.state_dict(),
+                    model_state=model.state_dict(), base=base.state_dict() if base else None, normalization=normalizer.state_dict(),
                     seed_graphs=[g.state_dict() for g in fit], seed_graph_ids=ids, config=config), path)
 
 
@@ -145,11 +146,13 @@ def run_seed(config, dataset_name, seed, output, device, root, log=print):
     raw_fit, raw_cal, raw_val = read(fit_ids), read(calibration_ids), read(split['validation_indices'])
     normalizer = AttributeNormalizer.fit(raw_fit)
     fit, calibration, validation = [[normalizer.transform(g) for g in graphs] for graphs in (raw_fit, raw_cal, raw_val)]
-    base = BaseGraphDistribution.fit(fit, max_nodes=dataset_cfg['max_nodes'], **config['base'])
+    recombine = config['sampler'].get('method') == 'recombination'
+    base = None if recombine else BaseGraphDistribution.fit(fit, max_nodes=dataset_cfg['max_nodes'], **config['base'])
     model = PrefixGIN(dataset.num_features, **config['model']).to(device)
     # Validate the selected definition before saving any checkpoints or generating.
     gates = [PrefixGate.for_next_stage(model, calibration, **gate_options(config))]
-    sampler_cfg = SamplerConfig(**config['sampler']).validate()
+    sampler_type = RecombinationConfig if recombine else SamplerConfig
+    sampler_cfg = sampler_type(**config['sampler']).validate()
     eval_cfg = replace(sampler_cfg, draws=config['evaluation']['independent_draws'])
     write_json(output / 'split.json', {**split, 'fit_indices': fit_ids, 'gate_calibration_indices': calibration_ids})
     (output / 'resolved_config.yaml').write_text(yaml.safe_dump({**config, 'dataset_name': dataset_name,
@@ -159,6 +162,9 @@ def run_seed(config, dataset_name, seed, output, device, root, log=print):
                root / 'scripts/run_prefix_conditional.py', root / 'scripts/sample_prefix_graphs.py',
                root / 'configs/generation/prefix_conditional.yaml',
                root / 'docs/gin_scale_controlled_anomaly_proposal.md']
+    if recombine:
+        sources.extend([root / 'configs/generation/prefix_recombination.yaml',
+                        root / 'docs/gin_prefix_recombination.md'])
     hashes = {}
     for source in sources:
         relative = source.relative_to(root)
@@ -173,7 +179,8 @@ def run_seed(config, dataset_name, seed, output, device, root, log=print):
                     gpu=torch.cuda.get_device_name(device) if device.type == 'cuda' else None, torch=str(torch.__version__),
                     source_sha256=hashes,
                     data_sha256=hashlib.sha256((data_root / dataset_name / 'processed/data.pt').read_bytes()).hexdigest(),
-                    base=base.metadata, base_node_support=[base.n_min, base.n_max],
+                    base=base.metadata if base else None, base_node_support=[base.n_min, base.n_max] if base else None,
+                    generator='recombination' if recombine else 'prefix_conditional_mcmc',
                     test_graph_features_used=False, actual_anomalies_used=False,
                     sampling_graph_operations='cpu', prefix_and_training_device=str(device), stages=[])
     write_json(output / 'manifest.json', manifest)
@@ -193,11 +200,18 @@ def run_seed(config, dataset_name, seed, output, device, root, log=print):
             feasible = [g for g, ok in zip(fit, passed) if ok]
             if depth and not feasible:
                 raise RuntimeError(f'No fit-normal starting graph passes prefix at depth {depth}')
+            if overlap and recombine:
+                raise RuntimeError('Recombination needs disjoint nonempty train and evaluation anchor pools')
             if overlap:
                 train_seeds = eval_seeds = feasible
             log(f'PREFIX {dataset_name} seed={seed} depth={depth} generating; threshold={gate.threshold} '
                 f'feasible_normals={sum(passed)}/{len(fit)}', flush=True)
-            if depth == 0:
+            if recombine:
+                anchor_ids = [idx for idx, ok in zip(fit_ids[:split_at], passed[:split_at]) if ok]
+                eval_ids = [idx for idx, ok in zip(fit_ids[split_at:], passed[split_at:]) if ok]
+                training = sample_recombined(gate, train_seeds, anchor_ids, sampler_cfg, seed + 2001 + depth * 100)
+                evaluation = sample_recombined(gate, eval_seeds, eval_ids, eval_cfg, seed + 3001 + depth * 100)
+            elif depth == 0:
                 training = sample_rejection(base, gate, sampler_cfg.draws, config['evaluation']['batch_size'],
                                             'cpu', seed + 2001)
                 evaluation = sample_rejection(base, gate, eval_cfg.draws, config['evaluation']['batch_size'],
@@ -205,16 +219,17 @@ def run_seed(config, dataset_name, seed, output, device, root, log=print):
             else:
                 training = sample_conditional(base, gate, train_seeds, sampler_cfg, 'cpu', seed + 2001 + depth * 100)
                 evaluation = sample_conditional(base, gate, eval_seeds, eval_cfg, 'cpu', seed + 3001 + depth * 100)
-            rejection = sample_rejection(base, gate, config['evaluation']['rejection_proposals'],
-                                         config['evaluation']['batch_size'], 'cpu', seed + 4001)
-            for name, result in [('training', training), ('evaluation', evaluation), ('rejection', rejection)]:
+            streams = dict(training=training, evaluation=evaluation)
+            if not recombine:
+                streams['rejection'] = sample_rejection(base, gate, config['evaluation']['rejection_proposals'],
+                                                        config['evaluation']['batch_size'], 'cpu', seed + 4001)
+            for name, result in streams.items():
                 save_samples(directory / f'{name}_graphs.pt', result, normalizer, depth, prefix_path, gate.to_dict())
                 write_json(directory / f'{name}_trace.json', result.trace)
                 write_json(directory / f'{name}_sampling.json', result.diagnostics)
             sampling_seconds = time.monotonic() - stage_start
             log(f'PREFIX {dataset_name} seed={seed} depth={depth} samples={len(training.samples)} '
-                f'changed={training.diagnostics.get("changed_rate")} '
-                f'independent_pass={len(rejection.samples)}/{config["evaluation"]["rejection_proposals"]}; training current head', flush=True)
+                f'proposals={training.diagnostics["proposals"]}; training current head', flush=True)
             t = config['training']
             fitted = fit_stage(model, depth, fit, training.samples, calibration, epochs=t['epochs'],
                                lr=t['learning_rate'], batch_size=t['batch_size'], seed=seed + 5001 + depth,
@@ -240,9 +255,11 @@ def run_seed(config, dataset_name, seed, output, device, root, log=print):
                           next_gate=full_gate.to_dict(),
                           train_seed_count=len(train_seeds), evaluation_seed_count=len(eval_seeds), seed_pools_overlap=overlap,
                           sampling=training.diagnostics, independent_sampling=evaluation.diagnostics,
-                          rejection=rejection.diagnostics, fit=fitted, prefix_recheck_after_training=recheck,
-                          checkpoint_roundtrip='passed', graph_statistics={name: graph_summary(graphs) for name, graphs in
-                              [('fit_normal', fit), ('training', training.samples), ('evaluation', evaluation.samples), ('rejection', rejection.samples)]},
+                          rejection=streams['rejection'].diagnostics if 'rejection' in streams else {},
+                          fit=fitted, prefix_recheck_after_training=recheck,
+                          checkpoint_roundtrip='passed', graph_statistics={
+                              'fit_normal': graph_summary(fit),
+                              **{name: graph_summary(stream.samples) for name, stream in streams.items()}},
                           scores={name: score_summary(model, graphs, depth, full_gate) for name, graphs in
                               [('fit_normal', fit), ('calibration_normal', calibration), ('validation_normal', validation),
                                ('training_background', training.samples), ('evaluation_background', evaluation.samples)]},

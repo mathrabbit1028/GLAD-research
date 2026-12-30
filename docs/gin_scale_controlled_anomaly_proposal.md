@@ -2,6 +2,8 @@
 
 수정일 2026년 12월 18일
 
+이 문서는 MCMC 비교군의 설계다. 현재 기본 생성기는 [정상 그래프의 속성 재배치 제안서](gin_prefix_recombination.md)에 기술했다.
+
 ## 1. 연구 질문
 
 정점 속성만으로 정상처럼 보이는 그래프를 간선까지 관찰하면 구분할 수 있을까? 깊이 $d$까지 학습한 GIN이 정상으로 받아들이는 그래프를 뽑아 깊이 $d+1$의 대조군으로 쓴다. 같은 절차를 반복해 각 층이 이전 표현에서 구분하기 어려웠던 그래프를 추가로 구분하는지 측정한다. 입력은 연속 정점 속성 $X$와 이진 인접행렬 $A$다.
@@ -136,9 +138,9 @@ MCMC의 정상분포가 $\pi_n$이라는 것과 유한 시간의 출력이 충�
 py=/home/mingeon/.conda/envs/agdiff/bin/python
 out=outputs/prefix_conditional/q95_20261218
 device=cpu
-"$py" scripts/run_prefix_conditional.py --dataset ENZYMES --seeds 0 1 2 \
+"$py" scripts/run_prefix_conditional.py --config configs/generation/prefix_conditional.yaml --dataset ENZYMES --seeds 0 1 2 \
   --device "$device" --output "$out/enzymes"
-"$py" scripts/run_prefix_conditional.py --dataset BZR --seeds 0 \
+"$py" scripts/run_prefix_conditional.py --config configs/generation/prefix_conditional.yaml --dataset BZR --seeds 0 \
   --device "$device" --output "$out/bzr"
 "$py" scripts/evaluate_prefix_conditional.py \
   --runs "$out/enzymes" "$out/bzr" \

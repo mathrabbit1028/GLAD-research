@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--config', type=Path, default=ROOT / 'configs/generation/prefix_conditional.yaml')
+    parser.add_argument('--config', type=Path, default=ROOT / 'configs/generation/prefix_recombination.yaml')
     parser.add_argument('--dataset', default='ENZYMES')
     parser.add_argument('--seeds', nargs='+', type=int, default=[0])
     parser.add_argument('--device', default='cuda:0')
@@ -35,10 +35,16 @@ def main():
     config = yaml.safe_load(args.config.read_text())
     if config['dataset']['feature_policy'] != 'tu_attributes':
         parser.error('This experiment requires continuous tu_attributes')
+    recombine = config['sampler'].get('method') == 'recombination'
+    if recombine and (args.burn_in is not None or args.rejection_proposals is not None):
+        parser.error('Burn-in and independent Q rejection apply only to the MCMC experiment')
     if args.quick:
         config['training']['epochs'] = 3
-        config['sampler'].update(chains=4, burn_in=16, thin=2, draws=32)
-        config['evaluation'].update(rejection_proposals=64, independent_draws=16)
+        config['sampler']['draws'] = 32
+        config['evaluation']['independent_draws'] = 16
+        if not recombine:
+            config['sampler'].update(chains=4, burn_in=16, thin=2)
+            config['evaluation']['rejection_proposals'] = 64
     for value, section, key in ((args.epochs, 'training', 'epochs'), (args.burn_in, 'sampler', 'burn_in'),
                                 (args.draws, 'sampler', 'draws'), (args.rejection_proposals, 'evaluation', 'rejection_proposals')):
         if value is not None:
@@ -58,7 +64,7 @@ def main():
         completed.append(dict(seed=seed, status=result['status'], elapsed_seconds=result['elapsed_seconds'],
                               stages=[dict(depth=s['depth'], retained=s['sampling']['retained'],
                                            changed_rate=s['sampling'].get('changed_rate'),
-                                           rejection_accepted=s['rejection']['retained'],
+                                           rejection_accepted=s['rejection'].get('retained'),
                                            prefix_recheck=s['prefix_recheck_after_training']) for s in result['stages']]))
         write_json(args.output / 'summary.json', {'dataset': args.dataset, 'runs': completed})
 

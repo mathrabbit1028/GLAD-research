@@ -1,0 +1,23 @@
+{
+  "depth": "Stage n generates using frozen heads 0..n-1; external coverage is measured after adding head n.",
+  "gate_mode": "Composite compares the combined score to one threshold. Historical runs without gate metadata use the per-head intersection.",
+  "gate_quantile": "Requested quantile for the composite threshold. Blank for fixed thresholds.",
+  "generation_gate_threshold": "Saved threshold used to generate the current stage's graphs. Blank for unconditional stage 0.",
+  "next_gate_threshold": "Saved threshold for heads 0..n after fitting stage n. Stage n+1 uses this value for generation.",
+  "fit_prefix_pass_fraction_after_current_head": "Fraction of fit normals passing the threshold for heads 0..n.",
+  "calibration_prefix_pass_fraction_after_current_head": "Fraction of calibration normals passing the threshold for heads 0..n.",
+  "independent_restart": "Separate evaluation stream. Recombination uses anchors disjoint from training contrasts.",
+  "candidate_yield": "Changed recombinations passing the gate / all proposed, before deduplication and selection.",
+  "anchor_coverage": "Fraction of feasible anchors contributing at least one retained sample.",
+  "current_head_auroc": "Current score on passing validation normals vs evaluation contrasts (positive).",
+  "mcmc_changed_fraction": "Number of accepted graph-changing proposals divided by all proposals, including burn-in.",
+  "rejection_acceptance_fraction": "Independent Q draws passing the prefix divided by the fixed independent proposal budget.",
+  "refresh_accepted_per_chain": "Accepted whole-graph Q refreshes across the full run divided by chain count; not distinct chains visited.",
+  "node_count_transitions_per_chain": "Total accepted node-count changes across the full run divided by chain count.",
+  "scalar_ess_fraction": "ESS per chain and scalar divided by T=thin*ceil(draws/chains), the number of post-burn transition states; median/min over defined entries only.",
+  "scalar_ess_undefined_fraction": "Fraction of scalar-chain series with undefined ESS (constant or fewer than four observations). Undefined is never treated as good mixing.",
+  "unique_fraction": "Unique hashes divided by retained states; no deduplication is applied to actual samples.",
+  "depth_zero": "Unconditional column permutations for recombination or IID Q draws for the MCMC baseline.",
+  "partial_runs": "Only completed stage result snapshots are summarized. Missing stages are not represented by zeros.",
+  "inference_limit": "No significance tests, confidence intervals, or claims of global MCMC convergence are produced."
+}

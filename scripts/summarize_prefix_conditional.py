@@ -20,6 +20,8 @@ FIELDS = [
     "gate_mode", "gate_quantile", "generation_gate_threshold", "next_gate_threshold",
     "fit_prefix_pass_fraction_after_current_head", "calibration_prefix_pass_fraction_after_current_head",
     "retained", "unique_retained", "unique_fraction", "proposals", "chains",
+    "selection", "used_anchors", "available_anchors", "anchor_visits", "passing_candidates",
+    "anchor_coverage", "candidate_yield", "current_head_auroc",
     "post_burn_transitions_per_chain", "mcmc_changed_fraction", "mcmc_accepted_fraction",
     "refresh_proposals", "refresh_accepted", "refresh_accepted_per_chain",
     "node_move_proposals", "node_move_accepted", "node_move_changed", "node_move_accepted_per_chain",
@@ -90,6 +92,13 @@ def summarize_stream(manifest, stage, stream, sampling, path, run):
         "fit_prefix_pass_fraction_after_current_head": fit.get("prefix_pass_fraction", fit.get("joint_pass_fraction")),
         "calibration_prefix_pass_fraction_after_current_head": calibration.get("prefix_pass_fraction", calibration.get("joint_pass_fraction")),
         "retained": sampling.get("retained"), "unique_retained": sampling.get("unique_retained"),
+        "selection": config.get("selection"), "used_anchors": sampling.get("used_anchors"),
+        "available_anchors": sampling.get("available_anchors"), "anchor_visits": sampling.get("anchor_visits"),
+        "passing_candidates": sampling.get("passing_candidates"),
+        "anchor_coverage": ratio(sampling.get("used_anchors"), sampling.get("available_anchors")),
+        "candidate_yield": ratio(sampling.get("passing_candidates"), sampling.get("proposals"))
+                           if sampling.get("method") == "recombination" else None,
+        "current_head_auroc": diagnostic.get("current_head_auc") if stream == "independent_restart" else None,
         "unique_fraction": ratio(sampling.get("unique_retained"), sampling.get("retained")),
         "proposals": sampling.get("proposals"), "chains": chains, "post_burn_transitions_per_chain": post_steps,
         "mcmc_changed_fraction": sampling.get("changed_rate") if mcmc else None,
@@ -165,6 +174,28 @@ def plot_dataset(dataset, rows, output):
         return []
     plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.right": False,
                          "pdf.fonttype": 42, "savefig.dpi": 180})
+    if any(row["sampling_method"] == "recombination" for row in rows):
+        figure, panels = plt.subplots(2, 2, figsize=(10, 7), constrained_layout=True)
+        metrics = [("candidate_yield", "Valid recombinations / all proposals"),
+                   ("anchor_coverage", "Feasible anchors represented"),
+                   ("external_prefix_pass_fraction_after_current_head", "External-normal coverage after training"),
+                   ("current_head_auroc", "Current head AUROC on synthetic contrasts")]
+        for axis, (key, title) in zip(panels.flat, metrics):
+            for run_root, seed in runs:
+                group = [r for r in rows if (r["run_root"], r["seed"]) == (run_root, seed)]
+                axis.plot([r["depth"] for r in group], [r[key] for r in group], marker="o",
+                          label=f'{group[0]["variant"]} / seed {seed}')
+            axis.set(title=title, xlabel="Depth", ylim=(-.03, 1.04))
+            axis.xaxis.set_major_locator(MaxNLocator(integer=True))
+            axis.yaxis.set_major_formatter(PercentFormatter(1))
+            axis.grid(alpha=.2)
+        panels[1, 1].axhline(.5, color="gray", linestyle=":", linewidth=1)
+        panels[1, 1].legend(fontsize=8, loc="lower left", ncol=2, frameon=False)
+        figure.suptitle(f"{dataset} | Held-out contrast generation", fontweight="bold")
+        path = output / (dataset.lower() + "_recombination.png")
+        figure.savefig(path)
+        plt.close(figure)
+        return [str(path)]
     figure = plt.figure(figsize=(12, 14), constrained_layout=True)
     grid = figure.add_gridspec(5, 2, height_ratios=[1, 1, 1, 1, .45])
     axes = [figure.add_subplot(grid[i]) for i in range(8)]
@@ -268,7 +299,10 @@ def main():
         "next_gate_threshold": "Saved threshold for heads 0..n after fitting stage n. Stage n+1 uses this value for generation.",
         "fit_prefix_pass_fraction_after_current_head": "Fraction of fit normals passing the threshold for heads 0..n.",
         "calibration_prefix_pass_fraction_after_current_head": "Fraction of calibration normals passing the threshold for heads 0..n.",
-        "independent_restart": "Fresh MCMC chains (or IID Q draws at n=0), distinct from the background used to fit the current head.",
+        "independent_restart": "Separate evaluation stream. Recombination uses anchors disjoint from training contrasts.",
+        "candidate_yield": "Changed recombinations passing the gate / all proposed, before deduplication and selection.",
+        "anchor_coverage": "Fraction of feasible anchors contributing at least one retained sample.",
+        "current_head_auroc": "Current score on passing validation normals vs evaluation contrasts (positive).",
         "mcmc_changed_fraction": "Number of accepted graph-changing proposals divided by all proposals, including burn-in.",
         "rejection_acceptance_fraction": "Independent Q draws passing the prefix divided by the fixed independent proposal budget.",
         "refresh_accepted_per_chain": "Accepted whole-graph Q refreshes across the full run divided by chain count; not distinct chains visited.",
@@ -276,7 +310,7 @@ def main():
         "scalar_ess_fraction": "ESS per chain and scalar divided by T=thin*ceil(draws/chains), the number of post-burn transition states; median/min over defined entries only.",
         "scalar_ess_undefined_fraction": "Fraction of scalar-chain series with undefined ESS (constant or fewer than four observations). Undefined is never treated as good mixing.",
         "unique_fraction": "Unique hashes divided by retained states; no deduplication is applied to actual samples.",
-        "depth_zero": "IID Q sampling without prefix constraints; MCMC movement and ESS metrics are not applicable, represented as blank CSV fields.",
+        "depth_zero": "Unconditional column permutations for recombination or IID Q draws for the MCMC baseline.",
         "partial_runs": "Only completed stage result snapshots are summarized. Missing stages are not represented by zeros.",
         "inference_limit": "No significance tests, confidence intervals, or claims of global MCMC convergence are produced.",
     }
